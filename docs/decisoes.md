@@ -1,6 +1,6 @@
 # Registro de decisões • 15/12/2026
 
-**Estado do plano v1 — aguardando aprovação.** Apenas planejamento e preparação local. O repositório remoto ainda não foi criado.
+**Estado do plano v1 — aguardando aprovação.** Planejamento e preparação do repositório. Documentação publicada no [GitHub](https://github.com/edemuner/diaurio) conforme D08.
 
 ## Definido pelo solicitante
 

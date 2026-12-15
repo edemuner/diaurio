@@ -10,10 +10,10 @@ Atualizado em 15/12/2026.
 - [Plano v1](plano.md) preparado com arquitetura, modelo de dados, fluxos, testes e nove etapas.
 - [Decisões e propostas](decisoes.md) registradas, incluindo a autorização para o repositório público.
 - [Instruções para novas sessões](../AGENTS.md) e [skill do projeto](../.agents/skills/diaurio/SKILL.md) disponíveis no Git local.
+- [Repositório público no GitHub](https://github.com/edemuner/diaurio) criado em 15/12/2026. O primeiro `git push -u origin main` publicou a documentação até o commit `05854b6` e configurou o acompanhamento de `origin/main`.
 
 ## Pendências
 
-- Criar o repositório público `diaurio` no GitHub e publicar a documentação. O Git local ainda está sem remoto configurado.
 - Obter a aprovação do plano e registrar o escopo aprovado e eventuais ajustes.
 
 ## Próxima etapa após aprovação
