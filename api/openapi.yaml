@@ -1,0 +1,32 @@
+openapi: 3.0.3
+info:
+  title: DiÁUrio
+  version: 0.1.0
+paths:
+  /healthz:
+    get:
+      summary: Verifica a conexão com o PostgreSQL em até dois segundos
+      operationId: health
+      responses:
+        '200':
+          description: Banco acessível
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+        '503':
+          description: Banco indisponível ou tempo esgotado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [unavailable]

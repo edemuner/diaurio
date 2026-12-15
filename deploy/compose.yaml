@@ -1,0 +1,57 @@
+name: diaurio
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: diaurio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "diaurio"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      DATABASE_URL: postgres://diaurio:${POSTGRES_PASSWORD}@db/diaurio?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  test:
+    profiles: [test]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: build
+    depends_on:
+      testdb:
+        condition: service_healthy
+    environment:
+      TEST_DATABASE_URL: postgres://test:test@testdb/test?sslmode=disable
+    command: go test -race -count=1 ./...
+  testdb:
+    profiles: [test]
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  dados:
