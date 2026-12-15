@@ -6,6 +6,8 @@
 
 D01. Go, PWA mobile-first e monólito modular. Manter coesão por domínio e implantação simples. O MVP e os requisitos completos estão em [requisitos](requisitos.md).
 
+D08. Em 15/12/2026, o solicitante autorizou a criação do repositório público diaurio no GitHub, substituindo a proposta de repositório privado. Manter credenciais, dados familiares, fotos e backups fora do Git. A aprovação do plano continua pendente.
+
 ## Propostas para aprovação
 
 | ID | Escolha | Motivo e consequência |
@@ -16,4 +18,3 @@ D01. Go, PWA mobile-first e monólito modular. Manter coesão por domínio e imp
 | D05 | Escrita online, SSE para avisar mudanças e atualização periódica de reserva | Evita enfileirar doses sobre histórico desatualizado. Ao perder conexão, sinalizar indisponibilidade e exigir reconexão. Push é complementar. |
 | D06 | Agendador no processo Go com fila persistente no PostgreSQL e Web Push | Sobrevive a reinícios sem Redis ou serviço pago obrigatório. Requer HTTPS, permissão e suporte do aparelho. Entrega pode atrasar. A lista Hoje é a referência. |
 | D07 | Um servidor com Docker Compose, volume privado de arquivos e proxy HTTPS | Baixo custo operacional. Banco e arquivos precisam de cópias coordenadas. Rever armazenamento ao distribuir a aplicação. |
-| D08 | GitHub privado com nome diaurio | Evita exposição inicial do projeto. Manter credenciais, dados, fotos e backups fora do Git mesmo em repositório privado. |
