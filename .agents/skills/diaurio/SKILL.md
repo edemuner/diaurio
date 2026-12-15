@@ -3,7 +3,7 @@ name: diaurio
 description: Use em tarefas do projeto DiÁUrio para planejar, desenvolver, testar e documentar a PWA familiar de cuidados com cães em Go. Não se aplica a orientações veterinárias gerais.
 ---
 
-Leia [requisitos](references/requisitos.md), [decisões](references/decisoes.md) e a etapa relevante do [plano](references/plano.md). Confira o estado real do repositório antes de descrever uma funcionalidade como entregue.
+Leia o [estado atual](../../../docs/STATUS.md), os [requisitos](../../../docs/requisitos.md), [decisões](../../../docs/decisoes.md) e a etapa relevante do [plano](../../../docs/plano.md). Confira o estado real do repositório antes de descrever uma funcionalidade como entregue.
 
 Enquanto o plano estiver pendente, limite o trabalho a planejamento, documentação e preparação do repositório. Ao receber aprovação, registre data, escopo e ressalvas antes de construir. Respeite aprovações parciais.
 

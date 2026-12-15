@@ -54,8 +54,8 @@ Um binário Go serve HTML, fragmentos HTMX e JSON. Os adaptadores HTTP chamam os
     api/                    contrato OpenAPI
     tests/e2e/              cenários em dois navegadores
     deploy/                 Dockerfile, Compose e operação
-    docs/                   execução, recuperação e exportação
-    .agents/skills/diaurio/ contexto e decisões do projeto
+    docs/                   estado, requisitos, plano, decisões e operação
+    .agents/skills/diaurio/ instruções da skill
 
 Criar pastas à medida que houver funcionalidade. Exemplos de API sob /api/v1/familias/{id} incluem GET /hoje, POST /atividades, POST /ocorrencias/{id}/conclusao e POST /despesas. Documentar esquemas, paginação do histórico, chave de idempotência e erros previsíveis. Conflito de conclusão retorna HTTP 409 com o estado atual para um membro autorizado.
 
