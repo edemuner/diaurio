@@ -2,7 +2,7 @@
 
 Atualizado em 15/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapa 1 concluída e verificada localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapa 1 concluída e verificada localmente e no GitHub Actions.
 
 ## Concluído
 
@@ -19,7 +19,8 @@ Atualizado em 15/12/2026.
 - [Guia local](local.md) e [verificação automatizada](../deploy/check.sh) configurada no [GitHub Actions](../.github/workflows/test.yml).
 - Em 15/12/2026, passaram go vet, validação do Compose, leitura dos YAML, conferência dos links locais e inicialização em volume vazio. A imagem postgres:17-bookworm substituiu a variante Alpine após erro de execução local.
 - Em 15/12/2026, `sh deploy/check.sh` terminou com código 0. O esquema app evitou a colisão com o nome do usuário do banco no reinício. A rota respondeu 200, 503 durante a pausa do banco e 200 após a retomada. O Docker local não religou o contêiner na tentativa com parada completa. O script usa pausa e retomada.
-- Passaram os testes HTTP e de migração repetida com PostgreSQL real via `go test -race -count=1 ./...`. A execução remota do workflow ainda não foi verificada.
+- Passaram os testes HTTP e de migração repetida com PostgreSQL real via `go test -race -count=1 ./...`.
+- Em 15/12/2026, a fase 1 foi publicada na main com Conventional Commits. A [execução 49659840033](https://github.com/edemuner/diaurio/actions/runs/49659840033) passou no commit `a3e6ada` com o mesmo script de integração.
 
 ## Próxima etapa
 
