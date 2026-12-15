@@ -5,3 +5,7 @@ Ao retomar o projeto, leia o [estado atual](docs/STATUS.md) e siga a [skill diau
 A implementação depende da aprovação do usuário. Consulte o [registro de decisões](docs/decisoes.md) para distinguir propostas de escolhas aprovadas.
 
 Mantenha a documentação em português brasileiro em `docs/`. Atualize o estado ao concluir uma etapa ou mudar uma pendência. Registre as verificações realizadas e os próximos passos. Confira os links locais ao mover documentos e execute os testes pertinentes ao que mudou.
+
+## Commits
+
+Use Conventional Commits nos novos commits do projeto. Escreva o tipo em inglês e a descrição em português brasileiro. O escopo é opcional. Exemplos válidos incluem `feat(familia): adiciona convites`, `fix: corrige a conexão com o banco` e `docs: atualiza o guia local`. Sinalize mudanças incompatíveis com `!` antes dos dois-pontos ou com um rodapé `BREAKING CHANGE:`.

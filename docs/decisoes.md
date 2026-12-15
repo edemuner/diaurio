@@ -1,14 +1,20 @@
 # Registro de decisões • 15/12/2026
 
-**Estado do plano v1 — aguardando aprovação.** Planejamento e preparação do repositório. Documentação publicada no [GitHub](https://github.com/edemuner/diaurio) conforme D08.
+**Estado do plano v1 — aprovado em 15/12/2026.** Etapa 1 iniciada conforme D10. Documentação inicial publicada no [GitHub](https://github.com/edemuner/diaurio) conforme D08.
 
 ## Definido pelo solicitante
 
 D01. Go, PWA mobile-first e monólito modular. Manter coesão por domínio e implantação simples. O MVP e os requisitos completos estão em [requisitos](requisitos.md).
 
-D08. Em 15/12/2026, o solicitante autorizou a criação do repositório público diaurio no GitHub, substituindo a proposta de repositório privado. Manter credenciais, dados familiares, fotos e backups fora do Git. A aprovação do plano continua pendente.
+D08. Em 15/12/2026, o solicitante autorizou a criação do repositório público diaurio no GitHub, substituindo a proposta de repositório privado. Manter credenciais, dados familiares, fotos e backups fora do Git. Naquele momento, a aprovação do plano ainda estava pendente.
 
-## Propostas para aprovação
+D09. Em 15/12/2026, o solicitante aprovou o [plano v1](plano.md) sem ressalvas, incluindo as nove etapas do MVP e as decisões D02 a D07. A evolução posterior permanece fora do MVP. A etapa 1 começará em um novo chat.
+
+D10. Em 15/12/2026, o solicitante pediu o início da etapa 1 (Fundação), sem ressalvas adicionais. Mantém-se D09. Esta entrega cobre inicialização, banco, migrações, saúde, logs, contrato, testes e guia local. Contas e dados familiares entram nas etapas seguintes.
+
+D11. Em 15/12/2026, o solicitante definiu Conventional Commits para os próximos commits do projeto. A convenção facilita a leitura do histórico por tipo de alteração. Os commits anteriores permanecem intactos. Veja os exemplos em [AGENTS.md](../AGENTS.md).
+
+## Decisões técnicas aprovadas
 
 | ID | Escolha | Motivo e consequência |
 |---|---|---|

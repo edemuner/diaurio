@@ -1,6 +1,6 @@
 # DiÁUrio • plano de implementação v1
 
-**15/12/2026 · Em revisão.** [Escopo completo](requisitos.md) · [Decisões e alternativas](decisoes.md)
+**15/12/2026 · Aprovado.** [Escopo completo](requisitos.md) · [Decisões e alternativas](decisoes.md)
 
 ## 1. Prioridade do produto
 
@@ -86,7 +86,7 @@ Guardar instantes em UTC e calcular hoje pelo fuso da família. Sugerir America/
 
 ## 6. Roadmap e critérios de aceite
 
-Iniciar somente após aprovação. Cada linha deve resultar em uma demonstração reproduzível.
+Cada linha deve resultar em uma demonstração reproduzível.
 
 | Etapa | Evidência para avançar |
 |---|---|
