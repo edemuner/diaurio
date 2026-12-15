@@ -1,0 +1,110 @@
+# DiÁUrio • plano de implementação v1
+
+**15/12/2026 · Em revisão.** [Escopo completo](requisitos.md) · [Decisões e alternativas](decisoes.md)
+
+## 1. Prioridade do produto
+
+A primeira entrega deve responder, numa única tela, quais cães comeram hoje, quem serviu a última refeição, quando foi a última dose, quem passeou com eles e o que falta fazer. A consulta do último banho entra com higiene. O principal risco é que dois celulares mostrem a mesma pendência. A gravação definitiva cabe ao servidor. O aplicativo consegue evitar registros duplicados da mesma tarefa, mas não garante que duas pessoas não executem o cuidado físico.
+
+## 2. Experiência e fluxos
+
+Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Histórico no cartão de cada cão e visão conjunta em Hoje. Família, preferências e exportação em Mais. Exemplo fictício da tela inicial de um celular em 15/12/2026 às 08:30.
+
+    Hoje                              Família
+    1 atrasada    2 pendentes    4 concluídas
+    Luna • medicamento das 08:00      Revisar
+
+    Luna                             Histórico
+    Refeição  07:10 • Ana • 150 g
+    Passeio   07:45 • João
+    Última dose ontem 20:00 • Ana
+    [Alimentação] [Passeio] [Medicamento]
+
+    Bento • ainda sem refeição hoje
+    Mel   • ainda sem refeição hoje
+    [Registrar para vários]
+
+    Próximo • passeio às 09:00 • João
+    Dezembro • R$ 320,00
+
+- **Primeiro uso.** Criar conta, família e fuso. Cadastrar os cães e compartilhar convite temporário de uso único. A segunda pessoa entra com a própria conta, confere o grupo e aceita. Ambos passam a ver o mesmo histórico.
+- **Rotina.** Tocar na ação do cartão e salvar com hora atual e responsável autenticado. Meta de dois toques para passeio individual. Em lote, selecionar cães e conferir porções individuais. Mostrar o último registro de cada um e destacar possíveis repetições antes de salvar.
+- **Medicação.** Cadastrar o tratamento conforme informado pelo responsável. Gerar horários por cão. Ao abrir um horário, buscar estado atualizado e mostrar cão, medicamento, dose, última administração e responsável. Oferecer “Vou administrar” para sinalizar aos demais quem assumiu. Confirmar somente depois de realizar. Se houver interrupção, manter o estado visível até reconciliação explícita. Nunca concluir por tempo decorrido. Uma dose por confirmação.
+- **Agenda.** Escolher cão, responsável, início, repetição diária, semanal ou por intervalo, fim opcional e antecedência. Adiar altera o próximo aviso daquela ocorrência, preservando o horário original. Concluir atualiza Hoje e o histórico. Exibir atrasadas de dias anteriores.
+- **Gastos.** Informar valor total, data, categoria, pagador e cães. Uma compra de R$ 90,00 para três cães soma R$ 90,00 no mês. Proposta de rateio igual, distribuindo centavos restantes por ordem estável.
+- **Acessibilidade.** Priorizar controles grandes, rótulos visíveis, foco previsível após atualizações, contraste nos dois temas e leitura por tecnologia assistiva. Exibir estados vazio, salvando, erro e desconectado sem sugerir sucesso prematuro.
+
+## 3. Organização proposta
+
+Um binário Go serve HTML, fragmentos HTMX e JSON. Os adaptadores HTTP chamam os mesmos serviços de aplicação. Cada domínio mantém suas regras e consultas SQL. A camada de apresentação agrega leituras para Hoje. Agenda cria ocorrências, rotina registra execuções e saúde valida vínculos com tratamentos. Uma transação coordena a conclusão. Sem chamadas HTTP internas.
+
+    cmd/diaurio/            inicialização e comandos administrativos
+    internal/
+      familia/              contas, sessões, membros e convites
+      caes/                 perfis e pesagens
+      rotina/               atividades e histórico
+      saude/                medicamentos e tratamentos
+      agenda/               recorrências, ocorrências e atribuições
+      avisos/               fila, Web Push e eventos SSE
+      despesas/             lançamentos e rateios
+      web/                  rotas, autenticação HTTP e composição de Hoje
+      infra/                configuração, conexão e arquivos
+    web/{templates,static}/ componentes, CSS, HTMX e PWA
+    migrations/             evolução versionada do PostgreSQL
+    api/                    contrato OpenAPI
+    tests/e2e/              cenários em dois navegadores
+    deploy/                 Dockerfile, Compose e operação
+    docs/                   execução, recuperação e exportação
+    .agents/skills/diaurio/ contexto e decisões do projeto
+
+Criar pastas à medida que houver funcionalidade. Exemplos de API sob /api/v1/familias/{id} incluem GET /hoje, POST /atividades, POST /ocorrencias/{id}/conclusao e POST /despesas. Documentar esquemas, paginação do histórico, chave de idempotência e erros previsíveis. Conflito de conclusão retorna HTTP 409 com o estado atual para um membro autorizado.
+
+## 4. Modelo relacional proposto
+
+Cada tabela de negócio pertence a uma família. Usar UUID, chaves estrangeiras compostas com familia_id para impedir vínculos cruzados, índices por família, cão e data, e restrições de valores positivos quando aplicáveis.
+
+| Entidades | Campos centrais e relações |
+|---|---|
+| usuarios, sessoes | E-mail único, nome, hash da senha. Usuário 1:N sessões com token em hash, validade e revogação |
+| familias, membros, convites | Nome e fuso IANA. Usuários N:N famílias via membros com papel e estado. Família 1:N convites com token em hash, expiração e aceite |
+| caes, pesagens, arquivos | Família 1:N cães com dados do perfil e foto privada. Cão 1:N pesos em gramas com data. Peso atual pela última medição e idade pela data de nascimento |
+| medicamentos, tratamentos | Medicamento 1:N tratamentos. Cada tratamento pertence a um cão e contém dose decimal, unidade, início e fim opcional. Frequência na tarefa vinculada |
+| tarefas, ocorrencias | Tarefa por cão com tipo, regra, fuso, responsável opcional, antecedência e eventual tratamento. Tarefa 1:N ocorrências com instante previsto, estado, membro que assumiu e aviso adiado. Unicidade por tarefa e instante original |
+| operacoes, atividades | Operação com autor, chave única por família e autor, hash do pedido e resultado. Operação 1:N atividades, uma por cão, com tipo, instante real, responsável, notas, gramas ou dose e unidade registradas. Ocorrência 0..1 atividade por vínculo único. Atividade avulsa sem ocorrência |
+| despesas, rateios | Família 1:N despesas com data local, centavos BRL, categoria e pagador. Despesas N:N cães via rateios em centavos cuja soma deve fechar na transação |
+| assinaturas, avisos | Membro 1:N dispositivos. Fila por ocorrência ou atividade, destinatário, canal e versão do evento, com prazo, tentativas e estado de envio |
+
+Guardar instantes em UTC e calcular hoje pelo fuso da família. Sugerir America/Sao_Paulo na criação. Separar data civil de nascimento e despesa de instantes. Diferenciar horários fixos locais de intervalos decorridos. Alterações de recorrência afetam apenas o futuro pendente. Preservar o histórico de doses mesmo se a prescrição mudar.
+
+## 5. Consistência, privacidade e operação
+
+1. Autenticar, conferir vínculo ativo e permissão em cada acesso, inclusive arquivos e eventos. Proposta de administrador para convites e gestão de membros, com cuidados e despesas compartilhados. Sessão em cookie Secure, HttpOnly e SameSite, proteção CSRF, limite de tentativas e validação de uploads. Não registrar tokens nem conteúdo clínico nos logs.
+2. Em uma transação, validar a chave de reenvio, bloquear as ocorrências em ordem estável e verificar o estado atual. Assumir uma dose usa transição condicional exclusiva. Ao concluir, inserir atividade, atualizar ocorrência e enfileirar avisos juntos. Reenvio idêntico recupera o resultado. Mesma chave com conteúdo diferente gera conflito. Em lote com conflito, desfazer o lote e indicar quais cães revisar.
+3. Para refeição avulsa, serializar a consulta e gravação por cão. Se existir outra recente, mostrar autor e horário e pedir confirmação explícita vinculada ao último registro. Janela inicial sugerida de 30 minutos, ajustável. Para medicamentos usar a ocorrência do tratamento, sem janela arbitrária.
+4. Após confirmação, avisar os celulares para recarregar dados autorizados. Ao retomar o app ou reconectar, buscar estado atual. Cache do service worker limitado a recursos estáticos. Antes de enviar lembrete, conferir conclusão, adiamento e acesso. Ocultar detalhes sensíveis da tela bloqueada por padrão.
+5. Gerar ocorrências em horizonte móvel com reposição após reinício. Monitorar falhas de envio e atraso da fila. Configurar por ambiente e manter segredos fora do Git. Fazer backup diário criptografado de banco e arquivos fora do servidor, com pausa coordenada de escritas. Proposta de retenção de 30 dias. Restaurar em ambiente isolado e conferir vínculos e anexos. Exportar JSON, CSV e arquivos apenas da família autorizada.
+
+## 6. Roadmap e critérios de aceite
+
+Iniciar somente após aprovação. Cada linha deve resultar em uma demonstração reproduzível.
+
+| Etapa | Evidência para avançar |
+|---|---|
+| 1. Fundação | Compose sobe em ambiente limpo, migra banco vazio, verifica saúde e roda testes. Guia local, logs estruturados e contrato HTTP inicial disponíveis |
+| 2. Contas e família | Duas contas compartilham um grupo. Convite expirado ou reutilizado falha. Terceira conta de outra família não acessa os dados |
+| 3. Cães e Hoje | Cadastrar três perfis com fotos e pesagens. Ver cartões, idade e estado vazio em tela pequena nos dois temas |
+| 4. Rotina e histórico | Registrar refeição para três cães e passeio para um. Conferir autoria no segundo celular, alerta de repetição e reenvio sem duplicação |
+| 5. Agenda | Criar tarefa recorrente, atribuir, adiar e concluir. Reiniciar servidor sem duplicar ocorrências. Conferir virada do dia |
+| 6. Medicamentos | Criar tratamento com término. Dois celulares disputam a mesma dose. Apenas um assume e apenas uma administração aparece no histórico |
+| 7. PWA e avisos | Instalar nos aparelhos da família, testar offline, reconexão, lembrete antecipado e aviso de conclusão. Recusar push e continuar vendo pendências |
+| 8. Despesas | Registrar compra compartilhada, verificar rateio de centavos e total mensal na virada do mês |
+| 9. Piloto familiar | Restaurar backup em instalação limpa, comparar exportação, testar acessibilidade e reproduzir um dia completo com duas contas e três cães |
+
+**Testes contínuos.** Usar testes de tabela em Go com relógio controlado para idade, recorrência, fuso, dose e rateio. Rodar integração com PostgreSQL real, duas conexões concorrentes, migrações e falha induzida no meio do lote. Testar rotas com httptest e fluxos com Playwright em dois contextos. Executar go test -race e testes de integração na integração contínua. Validar push e instalação em celulares reais antes do piloto.
+
+## 7. Depois do MVP
+
+1. Higiene, atividades extras e peso. Conferir último banho por cão e gráfico com medições fora de ordem.
+2. Saúde ampliada e calendário filtrável. Associar consulta, documento privado, vacina e retorno. Verificar filtros e lembretes.
+3. Finanças completas. Conferir recorrência, comprovantes e relatórios anuais contra os lançamentos.
+4. Estoque. Associar produto e lote à rotina. Uma refeição de 150 g baixa 150 g uma única vez, mesmo após reenvio. Testar estorno, validade, histórico de preços e previsão baseada em consumo observado.

@@ -1,0 +1,19 @@
+# Registro de decisões • 15/12/2026
+
+**Estado do plano v1 — aguardando aprovação.** Apenas planejamento e preparação local. O repositório remoto ainda não foi criado.
+
+## Definido pelo solicitante
+
+D01. Go, PWA mobile-first e monólito modular. Manter coesão por domínio e implantação simples. O MVP e os requisitos completos estão em [requisitos](requisitos.md).
+
+## Propostas para aprovação
+
+| ID | Escolha | Motivo e consequência |
+|---|---|---|
+| D02 | Go net/http, html/template, HTMX, CSS e JavaScript pontual | Renderizar páginas e fragmentos no servidor reaproveita validação e reduz ferramentas de build. React ou Vue facilitariam edição local complexa e interação offline, mas acrescentariam estado e sincronização no cliente. Reavaliar se edição offline virar prioridade. |
+| D03 | PostgreSQL, pgx, SQL explícito e migrações com Goose | Restrições e transações coordenam os dois celulares. Exige operar e copiar um banco separado. Consultas por domínio dispensam ORM genérico. |
+| D04 | Sessões opacas revogáveis, senha com Argon2id e convites por link | Simplifica revogação e dispensa provedor de identidade e envio de e-mail no MVP. Compartilhar o link por canal privado. Recuperação inicial por comando administrativo documentado. |
+| D05 | Escrita online, SSE para avisar mudanças e atualização periódica de reserva | Evita enfileirar doses sobre histórico desatualizado. Ao perder conexão, sinalizar indisponibilidade e exigir reconexão. Push é complementar. |
+| D06 | Agendador no processo Go com fila persistente no PostgreSQL e Web Push | Sobrevive a reinícios sem Redis ou serviço pago obrigatório. Requer HTTPS, permissão e suporte do aparelho. Entrega pode atrasar. A lista Hoje é a referência. |
+| D07 | Um servidor com Docker Compose, volume privado de arquivos e proxy HTTPS | Baixo custo operacional. Banco e arquivos precisam de cópias coordenadas. Rever armazenamento ao distribuir a aplicação. |
+| D08 | GitHub privado com nome diaurio | Evita exposição inicial do projeto. Manter credenciais, dados, fotos e backups fora do Git mesmo em repositório privado. |

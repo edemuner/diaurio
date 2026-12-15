@@ -1,0 +1,4 @@
+interface:
+  display_name: "DiÁUrio"
+  short_description: "Planejamento e arquitetura do app familiar DiÁUrio"
+  default_prompt: "Use $diaurio para revisar o plano e as decisões do DiÁUrio."
