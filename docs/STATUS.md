@@ -12,6 +12,7 @@ Atualizado em 15/12/2026.
 - [Instruções para novas sessões](../AGENTS.md) e [skill do projeto](../.agents/skills/diaurio/SKILL.md) disponíveis no Git local.
 - [Repositório público no GitHub](https://github.com/edemuner/diaurio) criado em 15/12/2026. O primeiro `git push -u origin main` publicou a documentação até o commit `05854b6` e configurou o acompanhamento de `origin/main`.
 - Plano v1 aprovado sem ressalvas em 15/12/2026, conforme [D09](decisoes.md).
+- Encerramento de cada fase com commit, push e conferência do remoto definido em [D14](decisoes.md). Links locais e alterações desde a etapa 1 conferidos com verificação de caminhos e `git diff --check`.
 
 ## Etapa 1 • Fundação
 

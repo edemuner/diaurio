@@ -18,6 +18,8 @@ D12. Em 15/12/2026, o solicitante pediu o início da etapa 2, contas e família,
 
 D13. Em 15/12/2026, o solicitante pediu o início da etapa 3, Cães e Hoje, sem ressalvas adicionais. Mantêm-se D07 e D09. A demonstração inclui três perfis, fotos privadas, pesagens e cartões nos dois temas.
 
+D14. Em 15/12/2026, o solicitante definiu commit e push ao fim de cada fase para evitar que entregas prontas fiquem apenas no repositório local aguardando um pedido de publicação. A regra complementa D11 e mantém as restrições de D08. Veja [AGENTS.md](../AGENTS.md).
+
 ## Decisões técnicas aprovadas
 
 | ID | Escolha | Motivo e consequência |
