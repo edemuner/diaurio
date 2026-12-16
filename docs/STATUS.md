@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4 e 5 verificadas localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 6 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5 e 6 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
 
 ## Concluído
 
@@ -100,6 +100,7 @@ Atualizado em 16/12/2026.
 - Nas primeiras execuções simultâneas do Compose, o banco demorou a inicializar e excedeu o prazo de saúde. Na repetição isolada, `sh deploy/check.sh` passou com PostgreSQL, detector de corridas e saúde 200, 503 e 200.
 - Passaram `go vet ./...`, a validação do OpenAPI, os links locais, `git diff --check` e a conferência de respostas 200, 400, 401, 404 e 409. Os logs de acesso não continham os nomes fictícios dos medicamentos, o valor da dose nem as notas.
 - Apenas quem assumiu pode confirmar ou liberar. Uma interrupção mantém a reserva. O sistema protege o registro por ocorrência. Não comprova o cuidado físico nem reúne tratamentos cadastrados em duplicidade. Por enquanto, toque em **DiÁUrio** no outro aparelho para atualizar Hoje.
+- A [execução 49932417281](https://github.com/edemuner/diaurio/actions/runs/49932417281) do GitHub Actions passou no commit `a789c46` com o mesmo script de integração.
 
 ## Próxima etapa
 
