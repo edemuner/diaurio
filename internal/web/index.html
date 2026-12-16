@@ -7,24 +7,64 @@
 :root{color-scheme:light dark;--paper:#fff;--ink:#183b34;--accent:#146652;background:#eff5ef;color:var(--ink);font:17px/1.5 system-ui}
 @media(prefers-color-scheme:dark){:root{--paper:#18352e;--ink:#f3faf4;--accent:#206f5d;background:#10231f}}
 body{max-width:32rem;margin:auto;padding:1rem}header{display:flex;align-items:center;justify-content:space-between}
-section,[role=status]{padding:1.2rem;margin:1rem 0;background:var(--paper);border-radius:1rem}
+section{padding:1.2rem;margin:1rem 0;background:var(--paper);border-radius:1rem}
 h1,h2{margin:0;font-size:1.35rem}label{display:block;margin:.7rem 0}
 input,select,textarea,button{font:inherit;box-sizing:border-box;padding:.65rem;border:1px solid #79928c;border-radius:.6rem}
 input,select,textarea{min-width:0;width:100%;display:block}button{background:var(--accent);color:white;font-weight:bold;cursor:pointer}a{color:inherit}body{overflow-wrap:anywhere}
 article{border-block-end:1px solid #79928c;padding:1rem 0}.identity{display:flex;align-items:center;gap:.8rem;margin-bottom:.6rem}img{object-fit:cover;border-radius:50%}h3,dd{margin:0}dt{font-weight:bold;margin-top:.5rem}summary{padding:.6rem 0;cursor:pointer;font-weight:600}dd{white-space:pre-wrap}
+:root{
+  --focus:#1359ae;--error:#96202e;--error-bg:#fff0ef;
+  --warning:#754307;--warning-bg:#fff4d6;
+  --success:#085c41;--success-bg:#e4f6ed;
+  --info:#174e85;--info-bg:#edf5ff
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --focus:#99cdff;--error:#ffb7b7;--error-bg:#48242b;
+    --warning:#ffda86;--warning-bg:#413318;
+    --success:#99e9c5;--success-bg:#123f34;
+    --info:#b0d6ff;--info-bg:#18354f
+  }
+}
+:focus-visible,[autofocus]:focus,[aria-invalid=true]:focus{outline:3px solid var(--focus);outline-offset:3px}
+input,select,textarea{margin-top:.4rem;scroll-margin-block:4rem 12rem;background:var(--paper);color:inherit}
+[aria-invalid=true]{border:2px solid var(--error)}
+.notice{
+  display:flex;align-items:flex-start;gap:.6rem;font-size:.94rem;
+  margin:.8rem 0;padding:.75rem;border-radius:.6rem;border-inline-start:4px solid;
+  scroll-margin-block:3rem
+}
+.notice[hidden]{display:none}
+.notice strong{display:block}
+.notice .icon{
+  display:grid;place-items:center;flex:none;width:1.2rem;height:1.2rem;
+  border:2px solid;border-radius:50%;font-weight:800;line-height:1
+}
+.error{color:var(--error);background:var(--error-bg)}
+.warning{color:var(--warning);background:var(--warning-bg)}
+.success{color:var(--success);background:var(--success-bg)}
+.info{color:var(--info);background:var(--info-bg)}
 </style>
+{{define "invalid"}}{{if .}}aria-invalid="true" aria-describedby="field-error" autofocus{{end}}{{end}}
+{{define "error"}}<span class="icon" aria-hidden="true">×</span><span><strong>Erro</strong><span class="message">{{.}}</span></span>{{end}}
+{{define "fieldError"}}{{if .}}<p class="notice error" id="field-error" role="alert">{{template "error" .}}</p>{{end}}{{end}}
+{{define "failure"}}{{if .}}<p class="notice error" role="alert" tabindex="-1" autofocus>{{template "error" .}}</p>{{end}}{{end}}
+{{define "warning"}}<p class="notice warning"><span class="icon" aria-hidden="true">!</span><span><strong>Atenção</strong>{{.}}</span></p>{{end}}
+{{define "success"}}<p class="notice success" role="status" tabindex="-1" autofocus><span class="icon" aria-hidden="true">✓</span><span><strong>Sucesso</strong><span>{{.}}</span></span></p>{{end}}
 <header><h1><a href="/">DiÁUrio</a></h1>{{if .Signed}}<form method="post" action="/sair"><button>Sair</button></form>{{end}}</header>
 <main>
-{{if .Message}}<p role="status">{{.Message}}</p>{{end}}
 {{if .Signed}}
 {{if .Link}}
-<section><h2>Convite criado</h2><p>Compartilhe em privado. O link vale por 24 horas e só pode ser usado uma vez.</p>
+<section>{{template "success" "Convite criado."}}
+{{template "warning" "Compartilhe em privado. O link vale por 24 horas e só pode ser usado uma vez."}}
 <label>Link do convite<input readonly id="link" value="{{.Link}}" onclick="this.select()"></label>
 <script>const field=document.getElementById('link');field.value=location.origin+'/#'+field.value</script></section>
 {{else if .Preview}}
-<section><h2>Entrar em {{.Preview}}?</h2><p>Seu nome ficará visível para os outros responsáveis.</p>
+<section><h2>Entrar em {{.Preview}}?</h2>{{template "warning" "Seu nome ficará visível para os outros responsáveis."}}
 <form method="post" action="/aceitar"><input type="hidden" name="convite" value="{{.Token}}"><button>Aceitar convite</button></form></section>
-{{else if not .Message}}
+{{else if .Failure}}
+<section>{{template "failure" .Failure}}</section>
+{{else}}
 {{range $group := .Groups}}
 <section><h2>Hoje · {{.Name}}</h2>
 {{range .Dogs}}
@@ -44,37 +84,59 @@ article{border-block-end:1px solid #79928c;padding:1rem 0}.identity{display:flex
 <dt>Condições</dt><dd>{{or .Conditions "Sem informação"}}</dd>
 <dt>Restrições alimentares</dt><dd>{{or .Diet "Sem informação"}}</dd>
 {{if .Notes}}<dt>Notas</dt><dd>{{.Notes}}</dd>{{end}}</dl></details>
-<details><summary>Registrar peso</summary>
+{{$dog := .}}{{with .Weigh}}
+<details{{if .Message}} open{{end}}><summary>Registrar peso</summary>
 <form method="post" action="/pesagens">
-<input type="hidden" name="cao" value="{{.ID}}"><input type="hidden" name="chave" value="{{key}}">
-<label>Peso (kg)<input name="peso" required inputmode="decimal" placeholder="8,250"></label>
-<label>Data da pesagem<input name="data" type="date" required max="{{$group.Today}}" value="{{$group.Today}}"></label>
-<button>Salvar peso</button></form></details>
+<input type="hidden" name="cao" value="{{$dog.ID}}"><input type="hidden" name="chave" value="{{or (.Values.Get "chave") key}}">
+<label>Peso (kg)<input name="peso" value="{{.Values.Get "peso"}}" required inputmode="decimal" placeholder="8,250" {{template "invalid" (.Error "peso")}}></label>
+{{template "fieldError" (.Error "peso")}}
+<label>Data da pesagem<input name="data" type="date" required max="{{$group.Today}}" value="{{if .Message}}{{.Values.Get "data"}}{{else}}{{$group.Today}}{{end}}" {{template "invalid" (.Error "data")}}></label>
+{{template "fieldError" (.Error "data")}}
+{{template "failure" (.Error "")}}
+<button>Salvar peso</button></form></details>{{end}}
 </article>
 {{else}}<p>Ainda não há cães nesta família. Cadastre o primeiro para acompanhar o peso.</p>{{end}}
-<details><summary>Cadastrar cão</summary>
+{{with .Profile}}
+<details{{if .Message}} open{{end}}><summary>Cadastrar cão</summary>
 <form action="/caes" method="post" enctype="multipart/form-data">
-<input type="hidden" name="familia" value="{{.ID}}"><input type="hidden" name="chave" value="{{key}}">
-<label>Nome do cão<input name="nome" required maxlength="50"></label>
-<label>Foto (JPEG ou PNG, até 5 MiB e 16 MP)<input type="file" name="foto" accept="image/jpeg,image/png"></label>
-<label>Raça<input name="raca"></label>
-<label>Nascimento<input name="nascimento" type="date" max="{{.Today}}"></label>
-<label>Sexo<select name="sexo"><option value="">Sem informação</option><option>Macho</option><option>Fêmea</option></select></label>
-<label>Castração<select name="castrado"><option value="">Sem informação</option><option>Sim</option><option>Não</option></select></label>
-<label>Alergias<input name="alergias"></label>
-<label>Condições<input name="condicoes"></label>
-<label>Restrições alimentares<input name="restricoes"></label>
-<label>Notas<textarea name="notas"></textarea></label>
-<button>Salvar cão</button></form></details></section>
+<input type="hidden" name="familia" value="{{$group.ID}}"><input type="hidden" name="chave" value="{{or (.Values.Get "chave") key}}">
+<label>Nome do cão<input name="nome" value="{{.Values.Get "nome"}}" required maxlength="50" {{template "invalid" (.Error "nome")}}></label>
+{{template "fieldError" (.Error "nome")}}
+<label>Foto (JPEG ou PNG, até 5 MiB e 16 MP)<input type="file" name="foto" accept="image/jpeg,image/png" {{template "invalid" (.Error "foto")}}></label>
+{{template "fieldError" (.Error "foto")}}
+{{if .ReselectPhoto}}{{template "warning" "Selecione a foto novamente antes de salvar."}}{{end}}
+<label>Raça<input name="raca" value="{{.Values.Get "raca"}}" {{template "invalid" (.Error "raca")}}></label>
+{{template "fieldError" (.Error "raca")}}
+<label>Nascimento<input name="nascimento" value="{{.Values.Get "nascimento"}}" type="date" max="{{$group.Today}}" {{template "invalid" (.Error "nascimento")}}></label>
+{{template "fieldError" (.Error "nascimento")}}
+<label>Sexo<select name="sexo" {{template "invalid" (.Error "sexo")}}><option value="">Sem informação</option><option{{if eq (.Values.Get "sexo") "Macho"}} selected{{end}}>Macho</option><option{{if eq (.Values.Get "sexo") "Fêmea"}} selected{{end}}>Fêmea</option></select></label>
+{{template "fieldError" (.Error "sexo")}}
+<label>Castração<select name="castrado" {{template "invalid" (.Error "castrado")}}><option value="">Sem informação</option><option{{if eq (.Values.Get "castrado") "Sim"}} selected{{end}}>Sim</option><option{{if eq (.Values.Get "castrado") "Não"}} selected{{end}}>Não</option></select></label>
+{{template "fieldError" (.Error "castrado")}}
+<label>Alergias<input name="alergias" value="{{.Values.Get "alergias"}}" {{template "invalid" (.Error "alergias")}}></label>
+{{template "fieldError" (.Error "alergias")}}
+<label>Condições<input name="condicoes" value="{{.Values.Get "condicoes"}}" {{template "invalid" (.Error "condicoes")}}></label>
+{{template "fieldError" (.Error "condicoes")}}
+<label>Restrições alimentares<input name="restricoes" value="{{.Values.Get "restricoes"}}" {{template "invalid" (.Error "restricoes")}}></label>
+{{template "fieldError" (.Error "restricoes")}}
+<label>Notas<textarea name="notas" {{template "invalid" (.Error "notas")}}>{{.Values.Get "notas"}}</textarea></label>
+{{template "fieldError" (.Error "notas")}}
+{{template "failure" (.Error "")}}
+<button>Salvar cão</button></form></details>{{end}}</section>
 <section><h2>{{.Name}}</h2><small>{{.Zone}}</small><p>Responsáveis</p>
 <ul>{{range .Members}}<li>{{.}}</li>{{end}}</ul>
 {{if .Admin}}<form method="post" action="/convidar"><input type="hidden" name="familia" value="{{.ID}}"><button>Criar convite</button></form>{{end}}</section>
 {{else}}<p>Você ainda não participa de uma família.</p>{{end}}
 <section><h2>Nova família</h2>
-<form method="post" action="/familias"><label>Nome da família<input required name="nome"></label>
-<label>Fuso horário<input required name="fuso" value="America/Sao_Paulo"></label><button>Criar família</button></form></section>
+<form method="post" action="/familias">{{with .Family}}
+<label>Nome da família<input required name="nome" value="{{.Values.Get "nome"}}" {{template "invalid" (.Error "nome")}}></label>
+{{template "fieldError" (.Error "nome")}}
+<label>Fuso horário<input required name="fuso" value="{{if .Message}}{{.Values.Get "fuso"}}{{else}}America/Sao_Paulo{{end}}" {{template "invalid" (.Error "fuso")}}></label>
+{{template "fieldError" (.Error "fuso")}}
+{{template "failure" (.Error "")}}
+<button>Criar família</button>{{end}}</form></section>
 {{end}}
-{{if or .Link .Message .Preview}}<a href="/">Voltar às famílias</a>{{end}}
+{{if or .Link .Failure .Preview}}<a href="/">Voltar às famílias</a>{{end}}
 <form hidden id="check" action="/conferir" method="post"><input name="convite"></form>
 <script>
 const invitation=location.hash.slice(1)||sessionStorage.getItem('convite')
@@ -87,17 +149,73 @@ if(invitation){
 }
 </script>
 {{else}}
-<p id="notice" hidden>Entre ou crie sua conta para conferir o convite.</p>
+<p id="notice" class="notice info" hidden><span class="icon" aria-hidden="true">i</span><span><strong>Informação</strong>Entre ou crie sua conta para conferir o convite.</span></p>
 <script>
 if(location.hash){sessionStorage.setItem('convite',location.hash.slice(1));history.replaceState(null,'','/')}
 document.getElementById('notice').hidden=!sessionStorage.getItem('convite')
 </script>
-<section><h2>Entrar</h2><form method="post" action="/entrar">
-<label>E-mail<input required type="email" name="email" autocomplete="username"></label>
-<label>Senha<input required type="password" name="senha" autocomplete="current-password"></label><button>Entrar</button></form></section>
-<section><h2>Primeiro acesso</h2><form method="post" action="/cadastro">
-<label>Seu nome<input required name="nome" value="{{.SignupName}}" autocomplete="name"></label>
-<label>E-mail<input required type="email" name="email" value="{{.SignupEmail}}" autocomplete="username"></label>
-<label>Senha (12 a 256 bytes)<input required type="password" name="senha" autocomplete="new-password"></label><button>Criar conta</button></form></section>
+<section><h2>Entrar</h2>
+{{if .Registered}}{{template "success" "Conta criada. Entre com seu e-mail e senha."}}{{end}}
+<form method="post" action="/entrar">{{with .Login}}
+<label>E-mail<input required type="email" name="email" value="{{.Values.Get "email"}}" autocomplete="username" {{template "invalid" (.Error "email")}}></label>
+{{template "fieldError" (.Error "email")}}
+<label>Senha<input required type="password" name="senha" autocomplete="current-password" {{template "invalid" (.Error "senha")}}></label>
+{{template "fieldError" (.Error "senha")}}
+{{template "failure" (.Error "")}}
+<button>Entrar</button>{{end}}</form></section>
+<section><h2>Primeiro acesso</h2><form method="post" action="/cadastro">{{with .Signup}}
+<label>Seu nome<input required name="nome" value="{{.Values.Get "nome"}}" autocomplete="name" {{template "invalid" (.Error "nome")}}></label>
+{{template "fieldError" (.Error "nome")}}
+<label>E-mail<input required type="email" name="email" value="{{.Values.Get "email"}}" autocomplete="username" {{template "invalid" (.Error "email")}}></label>
+{{template "fieldError" (.Error "email")}}
+<label>Senha (12 a 256 bytes)<input required type="password" name="senha" autocomplete="new-password" {{template "invalid" (.Error "senha")}}></label>
+{{template "fieldError" (.Error "senha")}}
+{{template "failure" (.Error "")}}
+<button>Criar conta</button>{{end}}</form></section>
 {{end}}
-</main></html>
+</main>
+<template id="error-template"><p class="notice error" role="alert">{{template "error" ""}}</p></template>
+<script>
+document.querySelector('[aria-invalid=true]')?.scrollIntoView({block:'center'})
+
+function clearFieldError(field) {
+  field.removeAttribute('aria-invalid')
+  field.removeAttribute('aria-describedby')
+  document.getElementById('field-error')?.remove()
+}
+function showFieldError(field, message) {
+  const previous = document.querySelector('[aria-invalid=true]')
+  if (previous) clearFieldError(previous)
+  const notice = document.getElementById('error-template').content.firstElementChild.cloneNode(true)
+  notice.id = 'field-error'
+  notice.querySelector('.message').textContent = message
+  field.closest('label').after(notice)
+  field.setAttribute('aria-invalid', 'true')
+  field.setAttribute('aria-describedby', notice.id)
+  field.form.querySelector('.error[tabindex]')?.remove()
+  field.focus()
+  field.scrollIntoView({block:'center'})
+}
+document.addEventListener('input', ({target}) => {
+  if (target.matches('[aria-invalid=true]')) clearFieldError(target)
+  if (target.name === 'foto') target.form.querySelector('.warning')?.remove()
+  target.form?.querySelector('.error[tabindex]')?.remove()
+})
+document.addEventListener('invalid', event => {
+  const field = event.target
+  event.preventDefault()
+  if (field !== field.form.querySelector(':invalid')) return
+  let message = 'Preencha este campo.'
+  if (field.validity.typeMismatch) message = 'Informe um e-mail válido.'
+  if (field.validity.rangeOverflow || field.validity.badInput) message = 'Informe uma data válida até hoje.'
+  showFieldError(field, message)
+}, true)
+document.addEventListener('submit', event => {
+  const photo = event.target.elements.foto
+  if (photo?.files[0]?.size > 5 * 1024 * 1024) {
+    event.preventDefault()
+    showFieldError(photo, 'Escolha uma foto de até 5 MiB.')
+  }
+})
+</script>
+</html>

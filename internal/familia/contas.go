@@ -10,17 +10,17 @@ import (
 	"net/mail"
 	"strings"
 
+	"github.com/edemuner/diaurio/internal/validacao"
 	"golang.org/x/crypto/argon2"
 )
 
 type Service struct{ DB *sql.DB }
 
 var (
-	InvalidName   = errors.New("Informe seu nome com até 100 bytes.")
-	InvalidEmail  = errors.New("Informe um e-mail válido com até 254 bytes.")
-	ShortPassword = errors.New("Use uma senha de pelo menos 12 bytes.")
-	LongPassword  = errors.New("Use uma senha de até 256 bytes. Letras com acento podem ocupar mais de 1 byte.")
-	Invalid       = errors.New("Confira os dados informados.")
+	InvalidName   = validacao.New("nome", "nome_invalido", "Informe seu nome com até 100 bytes.")
+	InvalidEmail  = validacao.New("email", "email_invalido", "Informe um e-mail válido com até 254 bytes.")
+	ShortPassword = validacao.New("senha", "senha_curta", "Use uma senha de pelo menos 12 bytes.")
+	LongPassword  = validacao.New("senha", "senha_longa", "Use uma senha de até 256 bytes. Letras com acento podem ocupar mais de 1 byte.")
 	Unauthorized  = errors.New("Entre novamente ou confira seu e-mail e senha.")
 	Conflict      = errors.New("Não foi possível cadastrar essa conta.")
 	Unavailable   = errors.New("Grupo ou convite indisponível.")

@@ -23,7 +23,7 @@ func TestWeight(t *testing.T) {
 	}
 }
 func TestInvalidPhoto(t *testing.T) {
-	if _, err := (Service{Dir: t.TempDir()}).save(strings.NewReader("texto")); err != Invalid {
+	if _, err := (Service{Dir: t.TempDir()}).save(strings.NewReader("texto")); err != InvalidPhoto {
 		t.Fatal(err)
 	}
 }

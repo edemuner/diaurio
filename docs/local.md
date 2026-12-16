@@ -68,6 +68,19 @@ npm install --prefix "$deps" --ignore-scripts playwright-core@1.66.0
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/familia.cjs
 ```
 
+### Feedback dos formulários
+
+No teste do navegador, Ana usa o tema claro e João usa o escuro. Para conferir manualmente, abra a página a 375 × 760, ative o leitor de tela e siga estes passos em cada tema.
+
+1. Em **Primeiro acesso**, informe nome e e-mail fictícios e uma senha de oito letras. Pressione Tab e Enter para enviar.
+2. Confira o foco na senha vazia, com borda de erro, e o aviso logo abaixo. O leitor deve anunciar o campo inválido e a orientação de pelo menos 12 bytes. Nome e e-mail devem continuar preenchidos.
+3. Digite uma senha válida. O aviso desaparece ao editar. Pressione Tab e Enter novamente e confira a confirmação junto à entrada, com o e-mail preenchido.
+4. Tente entrar com a senha incorreta. O aviso geral fica junto ao botão **Entrar**. O servidor não devolve a senha.
+
+No perfil, escolha uma imagem inválida e confira se **Cadastrar cão** permanece aberto com os textos preenchidos. Se uma validação no servidor exigir novo envio, selecione a foto novamente. Na pesagem, experimente um peso zero e depois uma data anterior ao nascimento. Confira se apenas o cartão correspondente abre para correção. O envio corrigido usa a mesma chave.
+
+O navegador orienta sobre campos obrigatórios, formato de e-mail, datas e tamanho da foto. A validação no servidor continua valendo. Erros de origem ou de leitura do corpo da requisição podem retornar texto simples. Os formulários ainda recebem páginas HTML completas.
+
 ## Cães e Hoje
 
 Ao subir a nova imagem, a migração 003 cria os perfis e pesagens. O Compose monta o volume privado `fotos` em `/fotos`. Preserve esse volume junto com `dados` ao copiar ou restaurar a instalação. Pause as escritas durante a cópia e restaure os dois volumes do mesmo instante antes de iniciar a aplicação. O comando `docker compose down -v` apaga ambos.
@@ -90,6 +103,6 @@ Em ambiente descartável, abra a aba Rede do navegador e cadastre uma conta fict
 docker compose -f deploy/compose.yaml logs app | grep -F '"request_id":"ID_COPIADO"'
 ```
 
-Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis são `senha_longa`, `nome_invalido` e `email_invalido`. Repita com senha de 12 a 256 bytes. A criação retorna 200 com outro ID e sem campo ou motivo.
+Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis no cadastro são `senha_longa`, `nome_invalido` e `email_invalido`. Repita com senha de 12 a 256 bytes. A criação retorna 200 com outro ID e sem campo ou motivo.
 
-O servidor gera o ID a cada requisição. A rota usa o padrão registrado e fica vazia quando nenhuma rota foi selecionada. Os eventos de acesso omitem valores do formulário, parâmetros da URL, cookies e tokens.
+A validação de campo também registra códigos para família, perfil, foto e pesagem, como `fuso_invalido` e `peso_invalido`. O servidor gera o ID a cada requisição. A rota usa o padrão registrado e fica vazia quando nenhuma rota foi selecionada. Os eventos de acesso omitem valores do formulário, parâmetros da URL, cookies e tokens.

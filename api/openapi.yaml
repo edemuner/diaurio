@@ -1,7 +1,12 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.3.1
+  version: 0.3.2
+  description: >-
+    Os formulários retornam HTML ou redirecionam para a página inicial.
+    Em caso de validação, a página indica o campo que precisa de correção e
+    preserva os valores editáveis, exceto senhas e arquivos. Falhas de origem
+    ou de leitura da requisição podem retornar texto simples.
 paths:
   /healthz:
     get:

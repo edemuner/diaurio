@@ -28,6 +28,8 @@ D17. Em 15/12/2026, o solicitante aprovou a etapa 3.3 e substituiu a escolha de 
 
 D18. Em 15/12/2026, o solicitante pediu a implementação da etapa 3.1 conforme D15, sem ressalvas adicionais. As etapas 3.2 e 3.3 ficam para entregas posteriores.
 
+D19. Em 15/12/2026, o solicitante pediu a implementação da etapa 3.2 conforme D16, sem ressalvas adicionais. A entrega cobre os formulários atuais em HTML. A migração para a API JSON permanece na etapa 3.3.
+
 ## Decisões técnicas aprovadas
 
 | ID | Escolha | Motivo e consequência |

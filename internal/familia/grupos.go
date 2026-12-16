@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata"
+
+	"github.com/edemuner/diaurio/internal/validacao"
 )
 
 type Group struct {
@@ -15,13 +17,21 @@ type Group struct {
 	Members        []string
 }
 
+func validZone(zone string) bool {
+	if zone == "" || zone == "Local" || len(zone) > 100 {
+		return false
+	}
+	_, err := time.LoadLocation(zone)
+	return err == nil
+}
+
 func (s Service) Create(ctx context.Context, user, name, zone string) error {
 	name = strings.TrimSpace(name)
-	if !validName(name) || zone == "" || zone == "Local" || len(zone) > 100 {
-		return Invalid
+	if !validName(name) {
+		return validacao.New("nome", "familia_invalida", "Informe o nome da família com até 100 bytes.")
 	}
-	if _, err := time.LoadLocation(zone); err != nil {
-		return Invalid
+	if !validZone(zone) {
+		return validacao.New("fuso", "fuso_invalido", "Use um fuso horário válido, como America/Sao_Paulo.")
 	}
 	_, err := s.DB.ExecContext(ctx, `WITH nova AS (
  INSERT INTO app.familias(nome,fuso) VALUES($1,$2) RETURNING id)

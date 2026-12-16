@@ -3,34 +3,25 @@ package web
 import (
 	"database/sql"
 	_ "embed"
-	"github.com/edemuner/diaurio/internal/caes"
+	"errors"
 	"html/template"
 	"io"
 	"log/slog"
 	"mime/multipart"
 	"net"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
+	"github.com/edemuner/diaurio/internal/caes"
 	"github.com/edemuner/diaurio/internal/familia"
+	"github.com/edemuner/diaurio/internal/validacao"
 )
 
 //go:embed index.html
 var html string
 var page = template.Must(template.New("familia").Funcs(template.FuncMap{"key": caes.Key}).Parse(html))
-
-type home struct {
-	familia.Group
-	Today string
-	Dogs  []caes.Dog
-}
-type view struct {
-	SignupName, SignupEmail       string
-	Groups                        []home
-	Signed                        bool
-	Link, Preview, Token, Message string
-}
 
 type application struct {
 	dogs     caes.Service
@@ -78,7 +69,7 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/caes" {
 			r.Body = http.MaxBytesReader(w, r.Body, caes.MaxPhoto+65536)
 			if r.ParseMultipartForm(1<<20) != nil {
-				http.Error(w, caes.Invalid.Error(), 400)
+				http.Error(w, "Confira o formulário e o tamanho da foto (até 5 MiB).", 400)
 				return
 			}
 		} else {
@@ -92,46 +83,43 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 	v := view{}
 	err := a.run(w, r, &v)
 	status := 200
-	switch err {
-	case nil:
+	var validation *validacao.Error
+	var field string
+	switch {
+	case err == nil:
 		if r.PathValue("id") != "" {
 			return
 		}
-		if r.Method == "POST" && v.Link == "" && v.Preview == "" && v.Message == "" {
+		if r.Method == "POST" && v.Link == "" && v.Preview == "" && !v.Registered {
 			http.Redirect(w, r, "/", 303)
 			return
 		}
-	case familia.InvalidName, familia.InvalidEmail, familia.ShortPassword, familia.LongPassword:
+	case errors.As(err, &validation):
+		status = 400
+		field = validation.Field
 		res := w.(*response)
-		switch err {
-		case familia.InvalidName:
-			res.field, res.reason = "nome", "nome_invalido"
-		case familia.InvalidEmail:
-			res.field, res.reason = "email", "email_invalido"
-		case familia.ShortPassword:
-			res.field, res.reason = "senha", "senha_curta"
-		case familia.LongPassword:
-			res.field, res.reason = "senha", "senha_longa"
-		}
-		v.SignupName, v.SignupEmail = r.PostForm.Get("nome"), r.PostForm.Get("email")
+		res.field, res.reason = field, validation.Code
+	case err == caes.InvalidKey:
 		status = 400
-	case familia.Invalid, caes.Invalid:
-		status = 400
-	case familia.Unauthorized:
+	case err == familia.Unauthorized:
 		status = 401
-	case familia.Unavailable:
+	case err == familia.Unavailable:
 		status = 404
-	case familia.Conflict, caes.Conflict:
+	case err == familia.Conflict || err == caes.Conflict:
 		status = 409
-	case familia.Busy:
+	case err == familia.Busy:
 		status = 429
 	default:
 		a.log.With("request_id", w.Header().Get("X-Request-ID")).Error("falha ao processar solicitação", "rota", r.Pattern)
-		http.Error(w, "Serviço indisponível.", 503)
-		return
+		status = 503
+		err = errors.New("Serviço indisponível. Tente novamente mais tarde.")
 	}
 	if err != nil {
-		v.Message = err.Error()
+		if loadErr := a.showError(r, &v, field, err); loadErr != nil {
+			a.log.With("request_id", w.Header().Get("X-Request-ID")).Error("falha ao carregar famílias", "rota", r.Pattern)
+			status = 503
+			v.Failure = "Não foi possível carregar a família. Tente novamente mais tarde."
+		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
@@ -153,7 +141,8 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, v *view) error
 			if err := s.Register(ctx, p("nome"), p("email"), p("senha")); err != nil {
 				return err
 			}
-			v.Message = "Conta criada. Entre com seu e-mail e senha."
+			v.Registered = true
+			v.Login.Values = url.Values{"email": {p("email")}}
 			return nil
 		}
 		token, err := s.Login(ctx, p("email"), p("senha"))
@@ -186,7 +175,7 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, v *view) error
 		}
 		return err
 	}
-	v.Signed = true
+	v.user = user
 	if id := r.PathValue("id"); id != "" {
 		file, err := a.dogs.Photo(ctx, user, id)
 		if err != nil {
@@ -205,7 +194,7 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, v *view) error
 		var photo multipart.File
 		if files := r.MultipartForm.File["foto"]; len(files) > 0 {
 			if len(files) != 1 || files[0].Size > caes.MaxPhoto {
-				return caes.Invalid
+				return caes.InvalidPhoto
 			}
 			photo, err = files[0].Open()
 			if err != nil {
@@ -218,21 +207,7 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, v *view) error
 	case "/pesagens":
 		return a.dogs.Weigh(ctx, user, p("cao"), p("chave"), p("data"), p("peso"))
 	case "/":
-		groups, e := s.Groups(ctx, user)
-		if e != nil {
-			return e
-		}
-		for _, g := range groups {
-			today, e := caes.Today(g.Zone)
-			if e != nil {
-				return e
-			}
-			dogs, e := a.dogs.List(ctx, user, g.ID, today)
-			if e != nil {
-				return e
-			}
-			v.Groups = append(v.Groups, home{g, today, dogs})
-		}
+		return a.loadHome(ctx, v)
 	case "/familias":
 		err = s.Create(ctx, user, p("nome"), p("fuso"))
 	case "/convidar":

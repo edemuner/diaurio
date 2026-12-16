@@ -30,14 +30,14 @@ func (s Service) save(src io.ReadSeeker) (string, error) {
 	}
 	cfg, kind, err := image.DecodeConfig(src)
 	if err != nil || (kind != "jpeg" && kind != "png") || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 16000000/cfg.Height {
-		return "", Invalid
+		return "", InvalidPhoto
 	}
 	if _, err = src.Seek(0, 0); err != nil {
 		return "", err
 	}
 	img, _, err := image.Decode(src)
 	if err != nil {
-		return "", Invalid
+		return "", InvalidPhoto
 	}
 	tmp, err := os.CreateTemp(s.Dir, "upload-")
 	if err != nil {

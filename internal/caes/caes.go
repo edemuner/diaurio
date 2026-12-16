@@ -7,13 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/edemuner/diaurio/internal/familia"
 	"io"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/edemuner/diaurio/internal/familia"
+	"github.com/edemuner/diaurio/internal/validacao"
 )
 
 type Service struct {
@@ -27,8 +29,9 @@ type Dog struct {
 	Photo                                  bool
 }
 
-var Conflict = errors.New("Formulário já usado com outros dados. Atualize a página.")
-var Invalid = errors.New("Confira o perfil, as datas e o peso. Use foto JPEG ou PNG de até 5 MiB e 16 megapixels.")
+var Conflict = errors.New("Formulário já usado com outros dados. Volte às famílias e confira o registro antes de tentar novamente.")
+var InvalidKey = errors.New("Formulário inválido. Volte ao início e tente novamente.")
+var InvalidPhoto = validacao.New("foto", "foto_invalida", "Escolha uma foto JPEG ou PNG de até 5 MiB e 16 megapixels.")
 var keyPattern = regexp.MustCompile("^[a-f0-9]{32}$")
 var kgPattern = regexp.MustCompile(`^[0-9]{1,3}([.,][0-9]{1,3})?$`)
 
@@ -114,16 +117,30 @@ func validDate(day, today string) bool {
 	return err == nil && t.Year() > 0 && day <= today
 }
 
+func validText(value string) bool {
+	return len(value) <= 4000 && !strings.ContainsRune(value, 0) && utf8.ValidString(value)
+}
+
 func (s Service) Create(ctx context.Context, user, group, key, name, birth string, p Profile, photo io.ReadSeeker) error {
 	name = strings.TrimSpace(name)
-	if !keyPattern.MatchString(key) || name == "" || len(name) > 200 ||
-		(p.Sex != "" && p.Sex != "Macho" && p.Sex != "Fêmea") ||
-		(p.Neutered != "" && p.Neutered != "Sim" && p.Neutered != "Não") {
-		return Invalid
+	if !keyPattern.MatchString(key) {
+		return InvalidKey
 	}
-	for _, v := range []string{name, p.Breed, p.Allergies, p.Conditions, p.Diet, p.Notes} {
-		if len(v) > 4000 || strings.ContainsRune(v, 0) || !utf8.ValidString(v) {
-			return Invalid
+	if name == "" || len(name) > 200 || !validText(name) {
+		return validacao.New("nome", "nome_invalido", "Informe o nome do cão com até 200 bytes.")
+	}
+	if p.Sex != "" && p.Sex != "Macho" && p.Sex != "Fêmea" {
+		return validacao.New("sexo", "sexo_invalido", "Escolha uma das opções de sexo.")
+	}
+	if p.Neutered != "" && p.Neutered != "Sim" && p.Neutered != "Não" {
+		return validacao.New("castrado", "castracao_invalida", "Escolha uma das opções de castração.")
+	}
+	for _, field := range []struct{ name, value string }{
+		{"raca", p.Breed}, {"alergias", p.Allergies}, {"condicoes", p.Conditions},
+		{"restricoes", p.Diet}, {"notas", p.Notes},
+	} {
+		if !validText(field.value) {
+			return validacao.New(field.name, "texto_invalido", "Use texto válido com até 4.000 bytes.")
 		}
 	}
 	var zone string
@@ -139,7 +156,7 @@ func (s Service) Create(ctx context.Context, user, group, key, name, birth strin
 		return err
 	}
 	if birth != "" && !validDate(birth, today) {
-		return Invalid
+		return validacao.New("nascimento", "nascimento_invalido", "Informe uma data de nascimento válida até hoje.")
 	}
 	file, err := s.save(photo)
 	if err != nil {
@@ -165,8 +182,11 @@ func (s Service) Create(ctx context.Context, user, group, key, name, birth strin
 
 func (s Service) Weigh(ctx context.Context, user, id, key, day, kg string) error {
 	g := grams(kg)
-	if g == 0 || !keyPattern.MatchString(key) {
-		return Invalid
+	if !keyPattern.MatchString(key) {
+		return InvalidKey
+	}
+	if g == 0 {
+		return validacao.New("peso", "peso_invalido", "Informe de 0,001 a 999,999 kg, com até três casas decimais.")
 	}
 	var zone string
 	var birth sql.NullTime
@@ -182,7 +202,7 @@ func (s Service) Weigh(ctx context.Context, user, id, key, day, kg string) error
 		return err
 	}
 	if !validDate(day, today) || (birth.Valid && day < birth.Time.Format(time.DateOnly)) {
-		return Invalid
+		return validacao.New("data", "data_invalida", "Use uma data válida até hoje, a partir do nascimento do cão.")
 	}
 	var same bool
 	err = s.DB.QueryRowContext(ctx, `INSERT INTO app.pesagens AS p(id,familia_id,cao_id,autor,dia,gramas)

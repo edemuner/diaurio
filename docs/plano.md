@@ -109,11 +109,11 @@ Conforme [D15](decisoes.md), usar o slog existente para registrar método, padr�
 
 Para validar, acompanhar `docker compose -f deploy/compose.yaml logs -f app` em ambiente descartável. Enviar uma senha curta com dados fictícios, conferir a mensagem na tela e localizar o evento pelo ID na aba Rede. Repetir com senha válida e conferir o sucesso com outro ID. Testar que os logs não contêm os dados enviados.
 
-### Etapa 3.2 • Feedback visual e validação
+### Etapa 3.2 • Feedback visual e validação (verificada localmente)
 
 Conforme [D16](decisoes.md), definir componentes visuais reutilizáveis na etapa 3.3. Distinguir erro, atenção, sucesso e informação por texto, ícone e cores com contraste adequado. Associar a mensagem ao campo inválido, destacar a borda e focar o primeiro erro. Exibir falhas gerais perto da ação. Preservar entradas seguras sem devolver senhas.
 
-Validar o cadastro a 375 × 760 nos temas claro e escuro. Conferir navegação por teclado, leitura do aviso por tecnologia assistiva e ausência de mensagem antiga após a correção.
+Validar o cadastro a 375 × 760 nos temas claro e escuro. Conferir navegação por teclado, leitura do aviso por tecnologia assistiva e ausência de mensagem antiga após a correção. Veja o [roteiro de teste](local.md) e as [verificações da etapa](STATUS.md).
 
 ### Etapa 3.3 • JavaScript e API JSON
 

@@ -1,8 +1,8 @@
 # Estado do DiÁUrio
 
-Atualizado em 15/12/2026.
+Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapa 1 verificada localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapa 1 verificada localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 3.2 verificadas localmente.
 
 ## Concluído
 
@@ -48,13 +48,16 @@ Atualizado em 15/12/2026.
 - No [Chrome](../tests/e2e/familia.cjs) com Compose descartável, os IDs das respostas coincidiram com os logs do cadastro. O 400 indicou senha curta (`senha_curta`) e o 200 recebeu outro ID após a correção. Passaram também os cenários com dois responsáveis, três cães, outra conta isolada e reenvio concorrente.
 - Passaram go vet, `sh deploy/check.sh` com PostgreSQL e detector de corridas, [testes de privacidade dos logs](../internal/web/access_test.go), leitura do YAML e referências do OpenAPI, links locais e git diff --check. Validação local, sem confirmação do GitHub Actions para esta etapa.
 
+## Etapa 3.2 • Feedback visual e validação
+
+- Em 16/12/2026, conforme [D16 e D19](decisoes.md), os [formulários HTML](../internal/web/index.html) passaram a distinguir erro, atenção, sucesso e informação por texto, ícone e cor. O primeiro campo inválido recebe foco, borda e descrição do erro. As falhas gerais aparecem junto à ação. Sem migração de banco.
+- O [servidor](../internal/web/forms.go) restaura campos seguros no formulário correspondente. Senhas e arquivos ficam vazios. Após erro de validação no perfil ou na pesagem, a seção reabre e preserva a chave de reenvio. Veja o [roteiro local](local.md) e o [contrato HTTP](../api/openapi.yaml).
+- O [teste no Chrome](../tests/e2e/familia.cjs) passou a 375 × 760 nos temas claro e escuro. Conferiu teclado, foco, descrição acessível e remoção do erro de senha, com o aviso e o botão visíveis. Na resposta HTTP 400 aberta no Chrome em tela virtual, a saída de fala do Orca incluiu o nome do campo e a orientação de pelo menos 12 bytes. O menor contraste calculado entre texto e fundo dos quatro tipos de aviso foi de 7,15 para 1.
+- Passaram também os cenários de senha incorreta, fuso inválido, foto inválida, peso zero, pesagem anterior ao nascimento, dois responsáveis, três cães, terceira conta isolada e reenvio concorrente.
+- Passaram `go vet ./...`, `sh deploy/check.sh` com PostgreSQL e detector de corridas, [testes HTTP](../internal/web/app_test.go), leitura do OpenAPI e referências internas, links locais e `git diff --check`. Verificação local, sem confirmação do GitHub Actions para esta etapa.
+
 ## Próxima etapa
 
-A sequência aprovada no [plano](plano.md) antes da etapa 4 é a seguinte.
-
-1. **3.2 — Feedback visual.** Destacar mensagens junto aos campos e ações, com foco e contraste nos dois temas.
-2. **3.3 — JavaScript e JSON.** Migrar os fluxos existentes para a API JSON, conforme [D17](decisoes.md). O formulário atual ainda retorna HTML completo.
-
-Planejamento revisado em 15/12/2026. Conferidos os fluxos do contrato HTTP, os links locais e o diff da documentação. As etapas 3.2 e 3.3 aguardam implementação.
+**3.3 — JavaScript e JSON.** Migrar os fluxos existentes para a API JSON conforme [D17](decisoes.md) e o [plano](plano.md), reaproveitando os avisos da etapa 3.2. Os formulários atuais ainda recarregam a página.
 
 Depois, etapa 4. Registrar uma refeição para três cães e um passeio individual. Conferir autoria no segundo celular, alerta de repetição e reenvio sem duplicação. O registro indica o que alguém informou no sistema e não comprova a realização física do cuidado.
