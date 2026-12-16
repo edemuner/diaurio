@@ -1,5 +1,5 @@
 const main = document.querySelector('main')
-const logout = document.querySelector('header form')
+const logout = document.querySelector('body > header form')
 const clone = id => document.getElementById(id).content.cloneNode(true)
 
 function element(tag, text) {
@@ -64,6 +64,8 @@ document.addEventListener('invalid', event => {
   let message = 'Preencha este campo.'
   if (field.validity.typeMismatch) message = 'Informe um e-mail válido.'
   if (field.validity.rangeOverflow || field.validity.badInput) message = 'Informe uma data válida até hoje.'
+  if (field.type === 'number' && !field.validity.valueMissing) message = 'Informe um número inteiro.'
+  if (field.type === 'datetime-local' && field.validity.badInput) message = 'Informe uma data e hora válidas.'
   showError(field.form, message, field.name)
 }, true)
 
@@ -125,7 +127,8 @@ async function historyPanel(dog) {
       const start = list.children.length
       for (const item of page.atividades) {
         const row = element('li', '')
-        row.append(element('strong', kinds[item.tipo]), describe(item))
+        row.append(element('strong', kinds[item.tipo] || 'Tarefa concluída'), describe(item))
+        if (item.prevista) row.append(element('span', 'Prevista para ' + dateTime(item.prevista)))
         if (item.notas) row.append(element('span', item.notas))
         list.append(row)
       }
@@ -295,11 +298,118 @@ function dogCard(dog, group) {
   return card
 }
 
+function dateTime(iso, today) {
+  const date = iso.slice(0, 10)
+  return (date === today ? 'Hoje' : date.split('-').reverse().join('/')) + ' às ' + iso.slice(11, 16)
+}
+
+function newTask(group) {
+  const dialog = panel('Nova tarefa')
+  const form = clone('task').firstElementChild
+  dialog.append(form)
+  const fields = form.elements
+  form.querySelector('small').textContent = 'Horários em ' + group.fuso
+  fields.familia.value = group.id
+  fields.chave.value = key()
+  for (const dog of group.caes) fields.cao.add(new Option(dog.nome, dog.id))
+  for (const person of group.membros) fields.responsavel.add(new Option(person.nome, person.id))
+  fields.inicio.value = group.hoje + 'T08:00'
+  fields.repeticao.onchange = () => {
+    clearError(form)
+    fields.horas.disabled = fields.repeticao.value !== 'intervalo'
+    fields.fim.disabled = fields.repeticao.value === 'unica'
+    for (const input of [fields.horas, fields.fim]) input.closest('label').hidden = input.disabled
+  }
+  fields.repeticao.onchange()
+}
+
+function taskAction(group, item, title, action) {
+  const delay = action === 'adiar'
+  const dialog = panel(delay ? 'Adiar aviso' : 'Concluir tarefa')
+  const form = clone('occurrence').firstElementChild
+  dialog.append(element('strong', title), element('p', 'Prevista para ' + dateTime(item.prevista)), form)
+  const fields = form.elements
+  fields.familia.value = group.id
+  fields.chave.value = key()
+  fields.ocorrencia.value = item.id
+  fields.versao.value = item.versao
+  fields.acao.value = action
+  fields.aviso.disabled = !delay
+  fields.aviso.closest('label').hidden = !delay
+  form.querySelector('p').textContent = delay
+    ? 'Aviso atual em ' + group.fuso + ' · ' + dateTime(item.aviso) + '. Só este aviso será alterado.'
+    : 'Confirme depois de realizar a tarefa. As outras ocorrências continuam na agenda.'
+  form.querySelector('button').textContent = delay ? 'Salvar aviso' : 'Confirmar conclusão'
+}
+
+function schedule(view, group) {
+  const box = view.querySelector('.agenda')
+  if (!group.caes.length) {
+    box.remove()
+    return
+  }
+  box.querySelector('button').onclick = () => newTask(group)
+  const dogs = new Map(group.caes.map(dog => [dog.id, dog.nome]))
+  const pending = [], future = [], done = []
+  let late = 0
+  const repeat = {unica: 'Única', diaria: 'Diária', semanal: 'Semanal'}
+  for (const item of group.agenda) {
+    const row = element('div', '')
+    row.className = 'scheduled'
+    const title = dogs.get(item.cao) + ' · ' + item.titulo
+    const date = dateTime(item.prevista, group.hoje)
+    const rule = repeat[item.repeticao] || 'A cada ' + item.horas + ' h'
+    row.append(element('strong', title), element('small', rule + ' · ' + (item.responsavel || 'Sem atribuição')))
+    if (item.conclusao) {
+      row.append(element('span', 'Prevista para ' + date),
+        element('strong', 'Concluída às ' + item.conclusao.slice(11, 16) + ' · ' + item.autor))
+      done.push(row)
+      continue
+    }
+    const overdue = item.estado === 'atrasada'
+    if (overdue) {
+      late++
+      row.classList.add('warning')
+    }
+    row.append(element('span', (overdue ? 'Atrasada · ' : '') + date))
+    row.append(element('small', (item.versao > 1 ? 'Aviso adiado · ' : 'Aviso · ') + dateTime(item.aviso, group.hoje)))
+    const buttons = element('div', '')
+    buttons.className = 'actions'
+    const delay = element('button', 'Adiar aviso')
+    delay.className = 'secondary'
+    delay.onclick = () => taskAction(group, item, title, 'adiar')
+    const complete = element('button', 'Concluir')
+    complete.onclick = () => taskAction(group, item, title, 'concluir')
+    buttons.append(delay, complete)
+    row.append(buttons)
+    if (item.prevista.slice(0, 10) > group.hoje) future.push(row)
+    else pending.push(row)
+  }
+  const summary = box.querySelector('p')
+  if (!group.agenda.length) summary.textContent = 'Nenhuma tarefa na agenda.'
+  else {
+    summary.className = 'counts'
+    for (const [label, total] of [['Atrasadas', late], ['Pendentes', pending.length - late], ['Concluídas', done.length]]) {
+      const count = element('span', label)
+      count.append(element('strong', total))
+      summary.append(count)
+    }
+  }
+  box.append(...pending)
+  for (const [title, rows] of [['Próximos dias', future], ['Concluídas hoje', done]]) {
+    if (!rows.length) continue
+    const section = document.createElement('details')
+    section.append(element('summary', title + ' (' + rows.length + ')'), ...rows)
+    box.append(section)
+  }
+}
+
 function family(group) {
   const view = clone('group')
+  schedule(view, group)
   view.querySelector('h2 span').textContent = group.nome
   view.querySelector('.name').textContent = group.nome
-  view.querySelector('small').textContent = group.fuso
+  view.querySelector('.name + small').textContent = group.fuso
   const members = view.querySelector('ul')
   for (const name of group.responsaveis) members.append(element('li', name))
   const dogs = view.querySelector('.dogs')
@@ -365,6 +475,7 @@ async function api(path, data) {
     error.status = response.status
     error.field = result.field
     error.recentes = result.recentes
+    error.atual = result.atual
     throw error
   }
   return result
@@ -419,8 +530,24 @@ async function submit(form) {
   button.textContent = 'Enviando…'
   let result
   try {
-    result = await api(path, photo ? data : Object.fromEntries(data))
+    const body = photo ? data : Object.fromEntries(data)
+    for (const name of ['horas', 'antecedencia', 'versao']) {
+      if (Object.hasOwn(body, name)) body[name] = Number(body[name])
+    }
+    result = await api(path, body)
   } catch (error) {
+    if (error.atual) {
+      const item = error.atual
+      const detail = item.conclusao
+        ? 'Conclusão registrada por ' + item.autor + ' em ' + dateTime(item.conclusao)
+        : 'Aviso adiado para ' + dateTime(item.aviso)
+      const warning = notice('warning', detail + '. Confira a agenda atualizada.')
+      const reload = element('button', 'Atualizar Hoje')
+      reload.type = 'button'
+      reload.dataset.home = ''
+      form.replaceChildren(warning, reload)
+      return warning.focus()
+    }
     if (error.status === 401 && path !== '/entrar') return account(notice('error', error.message))
     return showError(form, error.message, error.field)
   } finally {
@@ -442,6 +569,10 @@ async function submit(form) {
       return home('Família criada.')
     case '/caes':
       return home('Cão cadastrado.')
+    case '/tarefas':
+      return home('Tarefa criada.')
+    case '/ocorrencias':
+      return home(data.get('acao') === 'adiar' ? 'Aviso adiado.' : 'Conclusão registrada.')
     case '/pesagens':
       return home('Pesagem registrada.')
   }

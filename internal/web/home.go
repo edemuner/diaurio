@@ -2,8 +2,10 @@ package web
 
 import (
 	"context"
+	"time"
 
-	"github.com/edemuner/diaurio/internal/caes"
+	"github.com/edemuner/diaurio/internal/agenda"
+	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/rotina"
 )
 
@@ -13,13 +15,15 @@ type home struct {
 }
 
 type group struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"nome"`
-	Zone    string   `json:"fuso"`
-	Today   string   `json:"hoje"`
-	Admin   bool     `json:"administrador"`
-	Members []string `json:"responsaveis"`
-	Dogs    []dog    `json:"caes"`
+	Agenda  []agenda.Occurrence `json:"agenda"`
+	People  []familia.Member    `json:"membros"`
+	ID      string              `json:"id"`
+	Name    string              `json:"nome"`
+	Zone    string              `json:"fuso"`
+	Today   string              `json:"hoje"`
+	Admin   bool                `json:"administrador"`
+	Members []string            `json:"responsaveis"`
+	Dogs    []dog               `json:"caes"`
 }
 
 // O formato público é independente do JSON de perfil persistido no banco.
@@ -49,11 +53,13 @@ func (a *application) loadHome(ctx context.Context, user string) (home, error) {
 		return home{}, err
 	}
 	view := home{Signed: true, Groups: make([]group, 0, len(groups))}
+	now := time.Now()
 	for _, g := range groups {
-		today, err := caes.Today(g.Zone)
+		loc, err := time.LoadLocation(g.Zone)
 		if err != nil {
 			return home{}, err
 		}
+		today := now.In(loc).Format(time.DateOnly)
 		dogs, err := a.dogs.List(ctx, user, g.ID, today)
 		if err != nil {
 			return home{}, err
@@ -62,7 +68,14 @@ func (a *application) loadHome(ctx context.Context, user string) (home, error) {
 		if err != nil {
 			return home{}, err
 		}
-		h := group{ID: g.ID, Name: g.Name, Zone: g.Zone, Today: today, Admin: g.Admin, Members: g.Members, Dogs: make([]dog, 0, len(dogs))}
+		h := group{ID: g.ID, Name: g.Name, Zone: g.Zone, Today: today, Admin: g.Admin, People: g.Members, Dogs: make([]dog, 0, len(dogs))}
+		for _, member := range g.Members {
+			h.Members = append(h.Members, member.Name)
+		}
+		h.Agenda, err = a.schedule.List(ctx, user, g.ID, now.In(loc))
+		if err != nil {
+			return home{}, err
+		}
 		for _, d := range dogs {
 			h.Dogs = append(h.Dogs, dog{
 				Latest: append([]rotina.Activity{}, latest[d.ID]...), ID: d.ID, Name: d.Name, Photo: d.Photo, Birth: d.Birth, Age: d.Age, Weight: d.Weight, Measured: d.Measured,

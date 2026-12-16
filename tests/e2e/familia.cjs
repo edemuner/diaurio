@@ -211,6 +211,59 @@ async function routine(ana, joao, bia, group) {
   console.log('Refeição, porções, alerta, reenvio, passeios e histórico compartilhado verificados.')
 }
 
+async function agenda(ana, joao, bia, group) {
+  const dialog = page => page.getByRole('dialog')
+  const row = page => page.locator('.scheduled').first()
+  const refresh = async page => {
+    await Promise.all([page.waitForResponse(base + '/hoje'), page.getByText('DiÁUrio').click()])
+    await page.waitForFunction(() => !document.querySelector('main').hasAttribute('aria-busy'))
+  }
+  const day = offset => new Date(Date.parse(group.hoje) + offset * 86400000).toISOString().slice(0, 10)
+  await ana.getByText('Nova tarefa').click()
+  const form = dialog(ana).locator('form')
+  await form.getByLabel('Tarefa').fill('Escovar o pelo')
+  await form.getByRole('combobox', { name: 'Cão' }).selectOption({ label: 'Mel' })
+  await form.getByLabel('Responsável').selectOption({ label: 'João' })
+  await form.getByLabel('Início').fill(day(-1) + 'T07:45')
+  await form.getByLabel('Repetição').selectOption('diaria')
+  await form.getByLabel('Último dia').fill(day(2))
+  await form.getByLabel('Antecedência').fill('15')
+  await form.getByText('Salvar tarefa').click()
+  await ana.getByText('Tarefa criada.').waitFor()
+  assert.match(await row(ana).innerText(), /Mel · Escovar o pelo.*Diária · João.*Atrasada.*07:45.*07:30/s)
+  await row(ana).getByText('Adiar aviso').click()
+  await form.getByLabel('Novo aviso').fill(day(-1) + 'T08:00')
+  await form.getByText('Salvar aviso').click()
+  await checkField(ana, form, 'aviso', 'Escolha um horário futuro')
+  await form.getByLabel('Novo aviso').fill(day(1) + 'T09:20')
+  await form.getByText('Salvar aviso').click()
+  await ana.getByText('Aviso adiado.').waitFor()
+  await refresh(joao)
+  assert.match(await row(joao).innerText(), /07:45.*Aviso adiado.*09:20/s)
+  assert.equal((await (await bia.request.get(base + '/hoje')).json()).familias[0].agenda.length, 0)
+  for (const page of [ana, joao]) {
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if (process.env.SCREENSHOT_DIR) {
+      await page.screenshot({ path: process.env.SCREENSHOT_DIR + '/agenda-' + (page === ana ? 'claro' : 'escuro') + '.png' })
+    }
+    await row(page).getByText('Concluir').click()
+  }
+  await dialog(joao).getByText('Confirmar conclusão').click()
+  await joao.getByText('Conclusão registrada.').waitFor()
+  await dialog(ana).getByText('Confirmar conclusão').click()
+  await dialog(ana).getByText(/Conclusão registrada por João/).waitFor()
+  await dialog(ana).getByText('Atualizar Hoje').click()
+  await ana.getByText('Concluídas hoje (1)').click()
+  assert.equal(await ana.locator('.counts strong').last().textContent(), '1')
+  await ana.locator('.scheduled').getByText(/Concluída às .*João/).waitFor()
+  await ana.locator('article').first().getByText('Histórico').click()
+  await dialog(ana).getByText('Tarefa concluída').waitFor()
+  assert.match(await dialog(ana).locator('li').first().innerText(), /João.*Prevista para .*07:45.*Escovar o pelo/s)
+  assert.equal(await dialog(ana).getByText('Tarefa concluída').count(), 1)
+  await dialog(ana).getByText('Fechar').click()
+  console.log('Agenda, atribuição, atraso, adiamento, conflito e histórico verificados.')
+}
+
 async function test() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
@@ -350,6 +403,7 @@ async function test() {
         [...document.images].every(img => img.naturalWidth > 0)))
     }
     await routine(ana, joao, bia, familias[0])
+    await agenda(ana, joao, bia, familias[0])
     await joao.getByText('Sair').click()
     await joao.getByText('Primeiro acesso').waitFor()
     assert.equal((await joao.request.get(base + photo)).status(), 401)

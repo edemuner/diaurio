@@ -36,6 +36,16 @@ D21. Em 16/12/2026, o solicitante pediu o início da etapa 3.3 conforme D17, sem
 
 D22. Em 16/12/2026, o solicitante pediu o início da etapa 4, Rotina e histórico, sem ressalvas adicionais. Conforme D09 e D17, a entrega cobre refeições e passeios avulsos, seleção de um ou vários cães, porções individuais, notas, autoria, histórico, alerta de refeição recente e reenvio seguro. Agenda, medicamentos e avisos automáticos seguem nas etapas 5 a 7.
 
+D23. Em 16/12/2026, o solicitante pediu a implementação da etapa 5, Agenda, sem ressalvas adicionais. Conforme D09 e D17, a entrega inclui tarefas únicas e recorrentes por cão, atribuição, antecedência, adiamento, conclusão e histórico, com reposição após reinício e verificação da data local. Tratamentos e envio de avisos seguem nas etapas 6 e 7.
+
+## Detalhes de implementação da etapa 5
+
+Em 16/12/2026, a etapa 5 adotou as escolhas abaixo para executar D23. Elas complementam o plano sem substituir decisões anteriores.
+
+- A atribuição é opcional e orienta a família. Restringir a confirmação ao responsável designado impediria a cobertura por outro membro ativo. O histórico guarda quem de fato registrou a conclusão. Uma tarefa de texto livre gera uma atividade própria, sem inferir que houve uma refeição, um passeio ou uma administração de medicamento.
+- A atividade vinculada é a fonte da conclusão. Manter um segundo indicador de conclusão na ocorrência exigiria sincronizar os dois estados. A operação, a atividade e o vínculo único são gravados na mesma transação. O adiamento tem versão para impedir que um aparelho sobrescreva a alteração de outro.
+- Para limitar o trabalho de cada cadastro, o início aceita até 366 dias no passado e o intervalo usa horas inteiras de 1 a 8.760. A antecedência aceita até sete dias. Gerar oito dias à frente cobre essa antecedência sem criar uma série infinita. O [guia local](local.md) descreve a reposição e a regra de horário de verão.
+
 ## Decisões técnicas aprovadas
 
 | ID | Escolha | Motivo e consequência |

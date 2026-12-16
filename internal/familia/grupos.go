@@ -11,10 +11,15 @@ import (
 	"github.com/edemuner/diaurio/internal/validacao"
 )
 
+type Member struct {
+	ID   string `json:"id"`
+	Name string `json:"nome"`
+}
+
 type Group struct {
 	ID, Name, Zone string
 	Admin          bool
-	Members        []string
+	Members        []Member
 }
 
 func validZone(zone string) bool {
@@ -40,7 +45,7 @@ func (s Service) Create(ctx context.Context, user, name, zone string) error {
 }
 
 func (s Service) Groups(ctx context.Context, user string) ([]Group, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT f.id,f.nome,f.fuso,m.administrador,u.nome
+	rows, err := s.DB.QueryContext(ctx, `SELECT f.id,f.nome,f.fuso,m.administrador,u.id,u.nome
  FROM app.membros m JOIN app.familias f ON f.id=m.familia_id
  JOIN app.membros outro ON outro.familia_id=f.id AND outro.ativo
  JOIN app.usuarios u ON u.id=outro.usuario_id
@@ -52,8 +57,8 @@ func (s Service) Groups(ctx context.Context, user string) ([]Group, error) {
 	var groups []Group
 	for rows.Next() {
 		var g Group
-		var member string
-		if err := rows.Scan(&g.ID, &g.Name, &g.Zone, &g.Admin, &member); err != nil {
+		var member Member
+		if err := rows.Scan(&g.ID, &g.Name, &g.Zone, &g.Admin, &member.ID, &member.Name); err != nil {
 			return nil, err
 		}
 		if len(groups) == 0 || groups[len(groups)-1].ID != g.ID {

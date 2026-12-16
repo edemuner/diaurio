@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.4.0
+  version: 0.5.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
@@ -353,16 +353,7 @@ paths:
                       gramas: {type: integer, minimum: 1, maximum: 2147483647}
                       confirmar: {type: string, format: uuid}
       responses:
-        '200':
-          description: Identificador da operação gravada, preservado no reenvio
-          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [operacao]
-                properties:
-                  operacao: {type: string, format: uuid}
+        '200': {$ref: '#/components/responses/Operacao'}
         '400': {$ref: '#/components/responses/Dados'}
         '401': {$ref: '#/components/responses/Autenticacao'}
         '403': {$ref: '#/components/responses/Origem'}
@@ -382,6 +373,92 @@ paths:
                       recentes:
                         type: array
                         items: {$ref: '#/components/schemas/Atividade'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
+  /tarefas:
+    post:
+      summary: Cria uma tarefa para um cão e gera os primeiros horários
+      description: >-
+        O início é local no fuso da família. A repetição diária ou semanal mantém a hora civil.
+        Por intervalo, informe horas decorridas. Apenas membros ativos podem receber atribuições.
+        Corpo de até 8 KiB. Reenvie os mesmos dados e chave se perder a resposta.
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [familia, chave, cao, titulo, inicio, repeticao]
+              properties:
+                familia: {type: string, format: uuid}
+                chave: {type: string, pattern: '^[a-f0-9]{32}$'}
+                cao: {type: string, format: uuid}
+                titulo: {type: string, minLength: 1, maxLength: 120}
+                responsavel: {type: string, description: UUID do membro ou vazio para não atribuir}
+                inicio:
+                  type: string
+                  description: Até 366 dias atrás e até o ano 9998
+                  example: '2026-12-16T08:00'
+                  pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$'
+                repeticao: {$ref: '#/components/schemas/Repeticao'}
+                horas: {type: integer, minimum: 1, maximum: 8760, description: Obrigatório apenas para intervalo}
+                fim: {type: string, description: Última data local inclusiva AAAA-MM-DD para repetições ou vazio}
+                antecedencia: {type: integer, minimum: 0, maximum: 10080, default: 0, description: Minutos antes de cada horário}
+      responses:
+        '200': {$ref: '#/components/responses/Operacao'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '409': {$ref: '#/components/responses/Conflito'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
+  /ocorrencias:
+    post:
+      summary: Adia um aviso ou registra a conclusão de uma ocorrência
+      description: >-
+        Use o id e a versão recebidos em Hoje. Qualquer membro ativo pode registrar.
+        O adiamento altera só o aviso e incrementa a versão. Concluir grava uma atividade do tipo tarefa.
+        Corpo de até 8 KiB. Reenvie os mesmos dados e chave se perder a resposta.
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [familia, chave, ocorrencia, versao, acao]
+              properties:
+                familia: {type: string, format: uuid}
+                chave: {type: string, pattern: '^[a-f0-9]{32}$'}
+                ocorrencia: {type: string, format: uuid}
+                versao: {type: integer, minimum: 1}
+                acao: {type: string, enum: [adiar, concluir]}
+                aviso:
+                  type: string
+                  description: Obrigatório ao adiar. Horário local futuro posterior ao aviso atual. Omita ao concluir.
+                  example: '2026-12-16T09:15'
+                  pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$'
+      responses:
+        '200': {$ref: '#/components/responses/Operacao'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '409':
+          description: chave_reutilizada ou ocorrencia_alterada. No segundo caso, atual contém o estado após adiamento ou conclusão.
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Erro'}
+                  - type: object
+                    properties:
+                      atual: {$ref: '#/components/schemas/Ocorrencia'}
         '415': {$ref: '#/components/responses/Formato'}
         '503': {$ref: '#/components/responses/Falha'}
 components:
@@ -406,6 +483,16 @@ components:
             properties:
               convite: {type: string, description: Código privado do fragmento do link}
   responses:
+    Operacao:
+      description: Identificador da operação gravada, preservado no reenvio
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [operacao]
+            properties:
+              operacao: {type: string, format: uuid}
     Sucesso:
       description: Operação concluída
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
@@ -482,7 +569,7 @@ components:
           items: {$ref: '#/components/schemas/Familia'}
     Familia:
       type: object
-      required: [id, nome, fuso, hoje, administrador, responsaveis, caes]
+      required: [id, nome, fuso, hoje, administrador, responsaveis, membros, agenda, caes]
       properties:
         id: {type: string, format: uuid}
         nome: {type: string}
@@ -490,27 +577,59 @@ components:
         hoje: {type: string, format: date, description: Dia local da família}
         administrador: {type: boolean}
         responsaveis: {type: array, items: {type: string}}
+        membros:
+          type: array
+          items:
+            type: object
+            required: [id, nome]
+            properties:
+              id: {type: string, format: uuid}
+              nome: {type: string}
+        agenda:
+          description: Pendências até hoje, conclusões de hoje e primeira pendência futura gerada por tarefa após hoje
+          type: array
+          items: {$ref: '#/components/schemas/Ocorrencia'}
         caes:
           type: array
           items: {$ref: '#/components/schemas/Cao'}
+    Repeticao:
+      type: string
+      enum: [unica, diaria, semanal, intervalo]
+    Ocorrencia:
+      type: object
+      required: [id, cao, titulo, repeticao, prevista, aviso, versao, estado]
+      properties:
+        id: {type: string, format: uuid}
+        cao: {type: string, format: uuid}
+        titulo: {type: string}
+        responsavel: {type: string, description: Nome do membro designado}
+        repeticao: {$ref: '#/components/schemas/Repeticao'}
+        horas: {type: integer, minimum: 1}
+        prevista: {type: string, format: date-time, description: Horário original no fuso da família}
+        aviso: {type: string, format: date-time, description: Horário planejado. Sem envio nesta etapa.}
+        versao: {type: integer, minimum: 1}
+        estado: {type: string, enum: [pendente, atrasada, concluida]}
+        conclusao: {type: string, format: date-time}
+        autor: {type: string, description: Nome de quem registrou a conclusão}
     Atividade:
       type: object
       required: [id, cao, tipo, instante, autor]
       properties:
         id: {type: string, format: uuid}
         cao: {type: string, format: uuid}
-        tipo: {type: string, enum: [refeicao, passeio]}
+        tipo: {type: string, enum: [refeicao, passeio, tarefa]}
+        prevista: {type: string, format: date-time, description: Horário original da tarefa concluída}
         instante: {type: string, format: date-time, description: Horário no fuso da família com deslocamento UTC}
         autor: {type: string, description: Nome de quem registrou}
         gramas: {type: integer, minimum: 1, description: Presente apenas na refeição}
-        notas: {type: string}
+        notas: {type: string, description: Título na conclusão de tarefa ou notas de rotina}
     Cao:
       type: object
       description: Cartão de Hoje. Campos de texto sem informação ficam vazios.
       required: [id, nome, foto, nascimento, idade, peso, data, raca, sexo, castrado, alergias, condicoes, restricoes, notas, ultimas]
       properties:
         ultimas:
-          description: Último registro disponível de cada tipo, inclusive de dias anteriores
+          description: Última refeição e último passeio disponíveis, inclusive de dias anteriores
           type: array
           maxItems: 2
           items: {$ref: '#/components/schemas/Atividade'}

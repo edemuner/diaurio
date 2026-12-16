@@ -47,6 +47,14 @@ input,select,textarea{margin-top:.4rem;scroll-margin-block:4rem 12rem;background
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.7rem 0}
 .actions button{flex:auto;padding:.6rem .45rem}
 .secondary{background:var(--paper);color:var(--ink)}
+.agenda{border-bottom:1px solid #79928c;padding:.75rem 0}
+.agenda p{font-size:.88rem;margin:.45rem 0}
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.counts strong{display:block;font-size:1.15rem}
+.counts span+span{border-left:1px solid #79928c}
+.agenda h3{font-size:1.06rem}
+.scheduled{display:grid;gap:.25rem;margin:.6rem 0;padding:.75rem;border-radius:.7rem;border:1px solid #79928c}
+.scheduled .actions{margin:.35rem 0 0}
 .batch{width:100%;margin-top:.8rem}
 .latest,.entries,.choices{display:grid;gap:.55rem;font-size:.94rem}
 .latest div,.choice,.entries li{background:var(--success-bg);color:var(--success);border-radius:.6rem;padding:.65rem}
@@ -98,6 +106,7 @@ form[action="/atividades"] button{width:100%}
 </template>
 <template id="group">
 <section><h2>Hoje · <span></span></h2>
+<div class="agenda"><header><h3>Agenda</h3><button type="button" class="secondary">Nova tarefa</button></header><p></p></div>
 <button type="button" class="batch secondary">Registrar para vários</button>
 <div class="dogs"></div>
 <details><summary>Cadastrar cão</summary>
@@ -154,6 +163,34 @@ form[action="/atividades"] button{width:100%}
 <label>Notas (opcional)<textarea name="notas" rows="2"></textarea></label>
 <div class="review"></div>
 <button>Registrar agora</button>
+</form>
+</template>
+<template id="task">
+<form method="post" action="/tarefas">
+<input type="hidden" name="familia"><input type="hidden" name="chave">
+<label>Tarefa<input required name="titulo" maxlength="120" placeholder="Ex. Escovar o pelo"></label>
+<label>Cão<select name="cao" required></select></label>
+<label>Responsável<select name="responsavel"><option value="">Sem atribuição</option></select></label>
+<small></small>
+<label>Início<input required name="inicio" type="datetime-local"></label>
+<label>Repetição<select name="repeticao">
+<option value="unica">Uma vez</option><option value="diaria">Diária</option>
+<option value="semanal">Semanal</option><option value="intervalo">Por intervalo</option>
+</select></label>
+<label>Intervalo em horas<input type="number" required name="horas" value="12"></label>
+<label>Último dia (opcional)<input type="date" name="fim"></label>
+<label>Antecedência em minutos<input type="number" required name="antecedencia" value="0"></label>
+<p>Os horários ficam na agenda. O envio de notificações ainda não está disponível.</p>
+<button>Salvar tarefa</button>
+</form>
+</template>
+<template id="occurrence">
+<form method="post" action="/ocorrencias">
+<input type="hidden" name="familia"><input type="hidden" name="chave">
+<input type="hidden" name="ocorrencia"><input type="hidden" name="versao"><input type="hidden" name="acao">
+<p></p>
+<label>Novo aviso<input required name="aviso" type="datetime-local"></label>
+<button></button>
 </form>
 </template>
 <template id="choice">

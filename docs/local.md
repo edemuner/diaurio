@@ -121,6 +121,24 @@ Com COMPOSE_FILE definido, execute `docker compose up --build --wait` e reabra a
 
 O registro indica o que o responsável informou no sistema. Ele não comprova que o cuidado aconteceu. Até a etapa de sincronização, atualize Hoje manualmente para ver alterações de outro aparelho.
 
+## Etapa 5 • Agenda
+
+Com COMPOSE_FILE definido, execute `docker compose up --build --wait` e recarregue as abas abertas. A [migração 005](../migrations/005_agenda.sql) cria tarefas e ocorrências e liga cada conclusão a uma atividade do histórico. Preserve os volumes. A reversão da migração remove a agenda e falha se houver conclusões. Para voltar à versão anterior com os dados de antes da atualização, restaure a cópia anterior do banco e das fotos em ambiente isolado.
+
+1. Na conta de Ana, com três cães cadastrados, toque em **Nova tarefa** em Hoje. Informe **Escovar o pelo**, escolha Mel e atribua a João. Para demonstrar o atraso, escolha ontem às 07h45, repetição diária até amanhã e antecedência de 15 minutos. Confira a ocorrência atrasada e o aviso das 07h30. A seção **Próximos dias** mostra a próxima pendência já gerada após hoje de cada tarefa.
+2. Toque em **Adiar aviso** na ocorrência de ontem. Escolha um horário futuro posterior ao aviso atual. O horário original, o atraso e as outras ocorrências permanecem iguais. O horário do aviso fica salvo. O envio de notificações e a atualização automática entram na etapa 7.
+3. Na conta de João, toque em **DiÁUrio** para atualizar Hoje. Abra **Concluir** nos dois aparelhos. Após realizar o cuidado, confirme em um e tente confirmar no outro. Apenas a primeira conclusão entra no histórico. O outro aparelho mostra quem registrou e oferece **Atualizar Hoje**. A atribuição orienta a divisão das tarefas. Qualquer membro ativo pode registrar com sua própria conta.
+4. Confira **Concluídas hoje** e abra **Histórico** no cartão de Mel. Compare o horário previsto com o horário do registro e a autoria. Na virada do dia da família, as conclusões antigas continuam no histórico e as pendências anteriores seguem em Hoje. O registro não comprova a realização física do cuidado.
+5. Em ambiente de teste, compare a consulta abaixo antes e depois de `docker compose restart app` e `docker compose up --wait`. As duas colunas devem coincidir. Uma tarefa diária de ontem até amanhã tem três ocorrências. Em tarefas abertas, o total pode aumentar com o avanço do tempo.
+
+```sh
+docker compose exec db psql -U diaurio -c 'SELECT count(*) AS total, count(DISTINCT (tarefa_id, prevista)) AS distintas FROM app.ocorrencias'
+```
+
+A agenda usa o fuso da família mesmo quando o celular está em outro fuso. **Uma vez** gera um único horário. **Diária** e **Semanal** mantêm a hora local. Em mudanças de horário de verão, o sistema rejeita um início inexistente, pula repetições em horários inexistentes e gera uma única ocorrência quando a hora se repete. **Por intervalo** conta de 1 a 8.760 horas decorridas. O último dia é inclusivo. Sem data final, a sequência continua. O início admite até 366 dias de retroatividade e a antecedência vai de zero a sete dias.
+
+O servidor cria a primeira ocorrência mesmo se o início for distante. Gera as demais até oito dias à frente, repõe na inicialização e verifica a cada hora. Cada transação salva também o próximo instante a gerar. A unicidade por tarefa e horário protege o reprocessamento. Se a reposição falhar, consulte os logs de app e db. O [contrato HTTP](../api/openapi.yaml) descreve os campos de `GET /hoje`, `POST /tarefas` e `POST /ocorrencias`. Se a resposta se perder, repita o envio no mesmo formulário sem editar os dados.
+
 ## Investigar uma requisição
 
 Com o app em execução, acompanhe os eventos JSON na raiz do projeto.

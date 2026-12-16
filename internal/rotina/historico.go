@@ -10,13 +10,14 @@ import (
 )
 
 type Activity struct {
-	ID     string    `json:"id"`
-	Dog    string    `json:"cao"`
-	Kind   string    `json:"tipo"`
-	At     time.Time `json:"instante"`
-	Author string    `json:"autor"`
-	Grams  *int      `json:"gramas,omitempty"`
-	Notes  string    `json:"notas,omitempty"`
+	Due    *time.Time `json:"prevista,omitempty"`
+	ID     string     `json:"id"`
+	Dog    string     `json:"cao"`
+	Kind   string     `json:"tipo"`
+	At     time.Time  `json:"instante"`
+	Author string     `json:"autor"`
+	Grams  *int       `json:"gramas,omitempty"`
+	Notes  string     `json:"notas,omitempty"`
 }
 
 type Page struct {
@@ -24,14 +25,17 @@ type Page struct {
 	Next       string     `json:"antes,omitempty"`
 }
 
-const activitySQL = `SELECT a.id,a.cao_id,a.tipo,a.instante,u.nome,a.gramas,a.notas
- FROM app.atividades a
+const activitySQL = `SELECT a.id,a.cao_id,a.tipo,a.instante,u.nome,a.gramas,a.notas,oc.prevista
+ FROM app.atividades a LEFT JOIN app.ocorrencias oc ON oc.id=a.ocorrencia_id
  JOIN app.operacoes o ON o.id=a.operacao_id
  JOIN app.usuarios u ON u.id=o.autor`
 
 func scanActivity(row interface{ Scan(...any) error }, loc *time.Location) (Activity, error) {
 	var a Activity
-	err := row.Scan(&a.ID, &a.Dog, &a.Kind, &a.At, &a.Author, &a.Grams, &a.Notes)
+	err := row.Scan(&a.ID, &a.Dog, &a.Kind, &a.At, &a.Author, &a.Grams, &a.Notes, &a.Due)
+	if a.Due != nil {
+		*a.Due = a.Due.In(loc)
+	}
 	a.At = a.At.In(loc)
 	return a, err
 }
@@ -54,7 +58,7 @@ func (s Service) Latest(ctx context.Context, user, group, zone string) (map[stri
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT a.id,a.cao_id,a.tipo,a.instante,u.nome,a.gramas,a.notas
+	rows, err := s.DB.QueryContext(ctx, `SELECT a.id,a.cao_id,a.tipo,a.instante,u.nome,a.gramas,a.notas,NULL::timestamptz
  FROM app.caes c JOIN app.membros m USING(familia_id)
  CROSS JOIN (VALUES ('refeicao'),('passeio')) AS tipos(tipo)
  CROSS JOIN LATERAL (SELECT * FROM app.atividades

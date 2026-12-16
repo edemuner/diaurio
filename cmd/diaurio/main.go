@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/edemuner/diaurio/internal/agenda"
 	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/web"
 	"github.com/edemuner/diaurio/migrations"
@@ -57,6 +58,24 @@ func run(log *slog.Logger) string {
 		log.Info("senha alterada e sessões encerradas")
 		return ""
 	}
+	schedule := agenda.Service{DB: db}
+	if schedule.Refill(start, time.Now()) != nil {
+		return "falha ao repor a agenda"
+	}
+	go func() {
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-ticker.C:
+				if schedule.Refill(ctx, now) != nil && ctx.Err() == nil {
+					log.Error("falha ao repor a agenda")
+				}
+			}
+		}
+	}()
 	server := &http.Server{
 		Addr: ":8080", Handler: web.Application(db, log),
 		ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second,

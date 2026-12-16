@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3 e 4 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3 e 4 verificadas localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 5 verificadas localmente.
 
 ## Concluído
 
@@ -81,6 +81,15 @@ Atualizado em 16/12/2026.
 - O instante é o da gravação no servidor. O registro não comprova a realização física do cuidado. No outro aparelho, toque em **DiÁUrio** para atualizar Hoje ou abra **Histórico**. Sincronização automática e avisos seguem na etapa 7.
 - A [execução 49801021991](https://github.com/edemuner/diaurio/actions/runs/49801021991) do GitHub Actions passou no commit `f0ec5c2` com o mesmo script de integração.
 
+## Etapa 5 • Agenda
+
+- Em 16/12/2026, conforme [D23](decisoes.md), a [migração 005](../migrations/005_agenda.sql) acrescentou tarefas e ocorrências por cão. Hoje mostra atrasos, pendências, próximas ocorrências e conclusões do dia. Veja o [guia de atualização e demonstração](local.md) e o [contrato HTTP](../api/openapi.yaml).
+- Os [testes com PostgreSQL](../migrations/agenda_test.go) verificaram atribuição, isolamento de outra família, reenvio, conflito de chave, adiamento de uma única ocorrência, disputa de conclusão entre dois responsáveis, histórico, virada da data local e reposição concorrente. Os [testes de recorrência](../internal/agenda/tarefas_test.go) cobrem intervalos, horários fixos, virada de ano e horário de verão.
+- No Compose descartável, retrocedemos o ponto de reposição de quatro tarefas e reiniciamos o servidor. As 56 ocorrências mantiveram os mesmos identificadores, horários, avisos e vínculos de conclusão. Nas famílias Pacific/Kiritimati e Pacific/Pago_Pago, a tarefa das 00h15 ficou em dias locais distintos. O aviso das 23h45 ficou na véspera em cada fuso.
+- O [Playwright](../tests/e2e/familia.cjs) verificou a agenda com três cães e dois responsáveis em contextos distintos do Chrome a 375 × 760. Ana atribuiu uma tarefa diária a João e adiou o aviso. João confirmou a conclusão. O segundo envio mostrou a autoria e apenas um registro apareceu no histórico de Mel.
+- Passaram `go vet ./...`, `sh deploy/check.sh` com PostgreSQL e detector de corridas, a validação do OpenAPI, os links locais e `git diff --check`. A saúde retornou 200, 503 e 200. Conferimos respostas 200, 400, 401, 404 e 409 da agenda. A aplicação e a reversão da migração 005 em um banco de teste sem conclusões preservaram uma refeição avulsa da etapa 4.
+- As tarefas registram o que os responsáveis informam. Para atualizar outro aparelho, toque em **DiÁUrio**. O horário do aviso fica salvo. Notificações e sincronização automática entram na etapa 7.
+
 ## Próxima etapa
 
-**5 — Agenda.** Criar uma tarefa recorrente, atribuir a um responsável, adiar e concluir. Reiniciar o servidor sem duplicar ocorrências e conferir a virada do dia no fuso da família.
+**6 — Medicamentos.** Criar tratamento com término e testar a disputa pela mesma dose em dois celulares. Somente um responsável poderá assumir a dose e somente uma administração deverá aparecer no histórico.

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/edemuner/diaurio/internal/agenda"
 	"github.com/edemuner/diaurio/internal/caes"
 	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/rotina"
@@ -23,6 +24,7 @@ var html string
 var script string
 
 type application struct {
+	schedule agenda.Service
 	dogs     caes.Service
 	routine  rotina.Service
 	service  familia.Service
@@ -36,7 +38,7 @@ func Application(db *sql.DB, log *slog.Logger) http.Handler {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	a := &application{routine: rotina.Service{DB: db}, dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
+	a := &application{schedule: agenda.Service{DB: db}, routine: rotina.Service{DB: db}, dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health(db.PingContext))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +55,7 @@ func Application(db *sql.DB, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /atividades", a.handle)
 	mux.HandleFunc("POST /atividades", a.handle)
 	mux.HandleFunc("GET /caes/{id}/foto", a.handle)
-	for _, path := range []string{"caes", "pesagens", "cadastro", "entrar", "sair", "familias", "convidar", "conferir", "aceitar"} {
+	for _, path := range []string{"tarefas", "ocorrencias", "caes", "pesagens", "cadastro", "entrar", "sair", "familias", "convidar", "conferir", "aceitar"} {
 		mux.HandleFunc("POST /"+path, a.handle)
 	}
 	protection := http.NewCrossOriginProtection()
@@ -81,7 +83,9 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			denyOrigin(w, r)
 			return
 		}
-		if r.URL.Path != "/atividades" {
+		switch r.URL.Path {
+		case "/atividades", "/tarefas", "/ocorrencias":
+		default:
 			var err error
 			fields, err = readFields(w, r)
 			if err != nil {
@@ -157,6 +161,18 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 		return nil, nil
 	}
 	switch r.URL.Path {
+	case "/tarefas":
+		var task agenda.Task
+		if err := readObject(w, r, 8192, &task); err != nil {
+			return nil, err
+		}
+		return a.schedule.Create(ctx, user, task)
+	case "/ocorrencias":
+		var action agenda.Action
+		if err := readObject(w, r, 8192, &action); err != nil {
+			return nil, err
+		}
+		return a.schedule.Change(ctx, user, action)
 	case "/atividades":
 		if r.Method != http.MethodPost {
 			q := r.URL.Query()

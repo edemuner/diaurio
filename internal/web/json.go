@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"unicode/utf8"
 
+	"github.com/edemuner/diaurio/internal/agenda"
 	"github.com/edemuner/diaurio/internal/caes"
 	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/rotina"
@@ -82,10 +83,11 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 }
 
 type problem struct {
-	Recent  []rotina.Activity `json:"recentes,omitempty"`
-	Code    string            `json:"code"`
-	Field   string            `json:"field,omitempty"`
-	Message string            `json:"message"`
+	Current *agenda.Occurrence `json:"atual,omitempty"`
+	Recent  []rotina.Activity  `json:"recentes,omitempty"`
+	Code    string             `json:"code"`
+	Field   string             `json:"field,omitempty"`
+	Message string             `json:"message"`
 }
 
 func denyOrigin(w http.ResponseWriter, r *http.Request) {
@@ -95,6 +97,7 @@ func denyOrigin(w http.ResponseWriter, r *http.Request) {
 func (a *application) failure(w http.ResponseWriter, r *http.Request, err error) {
 	var validation *validacao.Error
 	var repeat *rotina.Repeat
+	var conflict *agenda.Conflict
 	var status int
 	p := problem{Message: err.Error()}
 	switch {
@@ -114,6 +117,8 @@ func (a *application) failure(w http.ResponseWriter, r *http.Request, err error)
 		status, p.Code = 404, "indisponivel"
 	case err == familia.Conflict:
 		status, p.Code = 409, "conta_indisponivel"
+	case errors.As(err, &conflict):
+		status, p.Code, p.Current = 409, "ocorrencia_alterada", &conflict.Current
 	case errors.As(err, &repeat):
 		status, p.Code, p.Recent = 409, "refeicao_recente", repeat.Recent
 	case err == caes.Conflict || err == rotina.Conflict:
