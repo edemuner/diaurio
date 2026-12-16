@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"database/sql"
-	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -51,7 +50,7 @@ func run(log *slog.Logger) string {
 		if len(os.Args) != 3 || os.Args[1] != "redefinir-senha" {
 			return "uso: diaurio redefinir-senha EMAIL"
 		}
-		scanner := bufio.NewScanner(io.LimitReader(os.Stdin, 1024))
+		scanner := bufio.NewScanner(os.Stdin)
 		if !scanner.Scan() || (familia.Service{DB: db}).Reset(ctx, os.Args[2], scanner.Text()) != nil {
 			return "falha ao redefinir senha"
 		}

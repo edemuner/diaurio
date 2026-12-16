@@ -168,7 +168,7 @@ document.getElementById('notice').hidden=!sessionStorage.getItem('convite')
 {{template "fieldError" (.Error "nome")}}
 <label>E-mail<input required type="email" name="email" value="{{.Values.Get "email"}}" autocomplete="username" {{template "invalid" (.Error "email")}}></label>
 {{template "fieldError" (.Error "email")}}
-<label>Senha (12 a 256 bytes)<input required type="password" name="senha" autocomplete="new-password" {{template "invalid" (.Error "senha")}}></label>
+<label>Senha (12 a 256 caracteres)<input required type="password" name="senha" autocomplete="new-password" {{template "invalid" (.Error "senha")}}></label>
 {{template "fieldError" (.Error "senha")}}
 {{template "failure" (.Error "")}}
 <button>Criar conta</button>{{end}}</form></section>

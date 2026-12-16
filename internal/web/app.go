@@ -73,7 +73,12 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			r.Body = http.MaxBytesReader(w, r.Body, 4096)
+			limit := int64(4096)
+			if r.URL.Path == "/cadastro" {
+				// Até 256 caracteres de 4 bytes, mais nome e e-mail, com escape de URL.
+				limit = 8192
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 			if r.ParseForm() != nil {
 				http.Error(w, "Dados inválidos.", 400)
 				return

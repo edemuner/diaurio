@@ -55,7 +55,7 @@ func TestFamilias(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	const password = "apenas-teste-123"
+	password := strings.Repeat("🐶", 256)
 	suffix := rand.Text()
 	account := func(name string) *http.Cookie {
 		data := url.Values{"nome": {name}, "email": {name + suffix + "@example.org"}, "senha": {password}}
@@ -126,7 +126,10 @@ func TestFamilias(t *testing.T) {
 	check(request(joao, "/sair", nil), 303)
 	check(request(joao, "/convidar", group), 401)
 	s := familia.Service{DB: db}
-	if err := s.Reset(ctx, "ana"+suffix+"@example.org", "outra-senha-ficticia"); err != nil {
+	if err := s.Reset(ctx, "ana"+suffix+"@example.org", strings.Repeat("á", 11)); err != familia.ShortPassword {
+		t.Fatal("redefinição aceitou menos de 12 caracteres")
+	}
+	if err := s.Reset(ctx, "ana"+suffix+"@example.org", strings.Repeat("á", 12)); err != nil {
 		t.Fatal(err)
 	}
 	check(request(ana, "/convidar", group), 401)

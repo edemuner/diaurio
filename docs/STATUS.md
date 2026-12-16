@@ -52,9 +52,15 @@ Atualizado em 16/12/2026.
 
 - Em 16/12/2026, conforme [D16 e D19](decisoes.md), os [formulários HTML](../internal/web/index.html) passaram a distinguir erro, atenção, sucesso e informação por texto, ícone e cor. O primeiro campo inválido recebe foco, borda e descrição do erro. As falhas gerais aparecem junto à ação. Sem migração de banco.
 - O [servidor](../internal/web/forms.go) restaura campos seguros no formulário correspondente. Senhas e arquivos ficam vazios. Após erro de validação no perfil ou na pesagem, a seção reabre e preserva a chave de reenvio. Veja o [roteiro local](local.md) e o [contrato HTTP](../api/openapi.yaml).
-- O [teste no Chrome](../tests/e2e/familia.cjs) passou a 375 × 760 nos temas claro e escuro. Conferiu teclado, foco, descrição acessível e remoção do erro de senha, com o aviso e o botão visíveis. Na resposta HTTP 400 aberta no Chrome em tela virtual, a saída de fala do Orca incluiu o nome do campo e a orientação de pelo menos 12 bytes. O menor contraste calculado entre texto e fundo dos quatro tipos de aviso foi de 7,15 para 1.
+- O [teste no Chrome](../tests/e2e/familia.cjs) passou a 375 × 760 nos temas claro e escuro. Conferiu teclado, foco, descrição acessível e remoção do erro de senha, com o aviso e o botão visíveis. Na resposta HTTP 400 aberta no Chrome em tela virtual, a saída de fala do Orca incluiu o nome do campo e a orientação de tamanho mínimo vigente naquele teste. O menor contraste calculado entre texto e fundo dos quatro tipos de aviso foi de 7,15 para 1.
 - Passaram também os cenários de senha incorreta, fuso inválido, foto inválida, peso zero, pesagem anterior ao nascimento, dois responsáveis, três cães, terceira conta isolada e reenvio concorrente.
 - Passaram `go vet ./...`, `sh deploy/check.sh` com PostgreSQL e detector de corridas, [testes HTTP](../internal/web/app_test.go), leitura do OpenAPI e referências internas, links locais e `git diff --check`. A [execução 49712452725](https://github.com/edemuner/diaurio/actions/runs/49712452725) do GitHub Actions passou no commit `9e7dfdb` com o mesmo script de integração.
+
+## Correção do tamanho da senha
+
+- Em 16/12/2026, conforme [D20](decisoes.md), o cadastro e a redefinição passaram a exigir de 12 a 256 caracteres Unicode. Rótulo, avisos e [contrato HTTP](../api/openapi.yaml) refletem os limites. O login de contas existentes permanece inalterado. Sem migração.
+- O [teste no Chrome](../tests/e2e/familia.cjs) confirmou o rótulo e a descrição acessível do erro com 11 letras acentuadas nos dois temas. Em ambiente descartável, o cadastro aceitou 12 letras acentuadas. O [comando de redefinição](local.md) rejeitou 257 caracteres sem trocar a senha anterior e aceitou 256 emojis, com entrada confirmada.
+- Passaram `go vet ./...`, `go test -race -count=1 ./...` com PostgreSQL, a conferência do OpenAPI e dos links locais e `git diff --check`. O app local exibiu o novo rótulo e respondeu com sucesso em `/healthz`.
 
 ## Próxima etapa
 

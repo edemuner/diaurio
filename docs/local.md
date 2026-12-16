@@ -40,7 +40,7 @@ Para repetir apenas os testes no projeto local, use `docker compose run --build 
 
 A migração 002 cria contas, sessões, famílias, membros e convites na subida. Para reproduzir em desenvolvimento, use dois perfis de navegador separados e a mesma origem `http://localhost:8080`. O navegador precisa aceitar cookies Secure em localhost. Fora do ambiente local, use HTTPS e preserve o Host no proxy. Os formulários exigem Origin da própria aplicação. O link de convite requer JavaScript.
 
-1. Cadastre Ana com um e-mail fictício e senha de 12 a 256 bytes. Entre, crie Casa Verde e confira o fuso IANA sugerido. Só o administrador ativo pode criar convites.
+1. Cadastre Ana com um e-mail fictício e senha de 12 a 256 caracteres. Entre, crie Casa Verde e confira o fuso IANA sugerido. Só o administrador ativo pode criar convites.
 2. Clique em **Criar convite**. Copie o link inteiro e abra no segundo perfil. Em uso real, compartilhe por canal privado. Qualquer pessoa com o link e uma conta elegível pode entrar. O link expira em 24 horas.
 3. Na mesma aba, cadastre João, entre, confira Casa Verde e aceite. Atualize a página de Ana. Ambos devem ver os dois nomes.
 4. Em outro perfil, crie Bia e Casa Azul. Confira que Casa Verde não aparece e que o link usado falha. O teste TestFamilias também força a expiração no banco descartável e simula dois aceites simultâneos.
@@ -49,7 +49,7 @@ A sessão dura 30 dias. **Sair** revoga apenas a sessão atual. Cadastro e entra
 
 ### Recuperação administrativa
 
-Confirme a identidade por canal privado antes de redefinir a senha. Com o Compose em execução e COMPOSE_FILE definido, use Bash e substitua o endereço fictício. O comando lê uma linha pela entrada padrão e revoga todas as sessões da conta na mesma transação.
+Confirme a identidade por canal privado antes de redefinir a senha. Use de 12 a 256 caracteres, contados por ponto de código Unicode, como no cadastro. Senhas antigas continuam válidas para entrar. Com o Compose em execução e COMPOSE_FILE definido, use Bash e substitua o endereço fictício. O comando lê uma linha pela entrada padrão e revoga todas as sessões da conta na mesma transação.
 
 ```bash
 read -rs -p 'Nova senha: ' nova_senha
@@ -73,7 +73,7 @@ NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/fam
 No teste do navegador, Ana usa o tema claro e João usa o escuro. Para conferir manualmente, abra a página a 375 × 760, ative o leitor de tela e siga estes passos em cada tema.
 
 1. Em **Primeiro acesso**, informe nome e e-mail fictícios e uma senha de oito letras. Pressione Tab e Enter para enviar.
-2. Confira o foco na senha vazia, com borda de erro, e o aviso logo abaixo. O leitor deve anunciar o campo inválido e a orientação de pelo menos 12 bytes. Nome e e-mail devem continuar preenchidos.
+2. Confira o foco na senha vazia, com borda de erro, e o aviso logo abaixo. O leitor deve anunciar o campo inválido e a orientação de pelo menos 12 caracteres. Nome e e-mail devem continuar preenchidos.
 3. Digite uma senha válida. O aviso desaparece ao editar. Pressione Tab e Enter novamente e confira a confirmação junto à entrada, com o e-mail preenchido.
 4. Tente entrar com a senha incorreta. O aviso geral fica junto ao botão **Entrar**. O servidor não devolve a senha.
 
@@ -97,12 +97,12 @@ Com o app em execução, acompanhe os eventos JSON na raiz do projeto.
 docker compose -f deploy/compose.yaml logs -f app
 ```
 
-Em ambiente descartável, abra a aba Rede do navegador e cadastre uma conta fictícia com nome e e-mail válidos e uma senha de 8 bytes. Confira a orientação na tela. Selecione o POST /cadastro com status 400 e copie o cabeçalho de resposta `X-Request-ID`. Para filtrar o histórico, substitua ID_COPIADO pelo valor recebido.
+Em ambiente descartável, abra a aba Rede do navegador e cadastre uma conta fictícia com nome e e-mail válidos e uma senha de 8 caracteres. Confira a orientação na tela. Selecione o POST /cadastro com status 400 e copie o cabeçalho de resposta `X-Request-ID`. Para filtrar o histórico, substitua ID_COPIADO pelo valor recebido.
 
 ```sh
 docker compose -f deploy/compose.yaml logs app | grep -F '"request_id":"ID_COPIADO"'
 ```
 
-Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis no cadastro são `senha_longa`, `nome_invalido` e `email_invalido`. Repita com senha de 12 a 256 bytes. A criação retorna 200 com outro ID e sem campo ou motivo.
+Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis no cadastro são `senha_longa`, `senha_invalida` (UTF-8 inválido), `nome_invalido` e `email_invalido`. Repita com senha de 12 a 256 caracteres. A criação retorna 200 com outro ID e sem campo ou motivo.
 
 A validação de campo também registra códigos para família, perfil, foto e pesagem, como `fuso_invalido` e `peso_invalido`. O servidor gera o ID a cada requisição. A rota usa o padrão registrado e fica vazia quando nenhuma rota foi selecionada. Os eventos de acesso omitem valores do formulário, parâmetros da URL, cookies e tokens.

@@ -22,7 +22,7 @@ async function checkField(page, form, name, message) {
 }
 
 async function checkSignup(page, form, name, email) {
-  const message = 'Use uma senha de pelo menos 12 bytes.'
+  const message = 'Use uma senha de pelo menos 12 caracteres.'
   const submit = async () => {
     await page.keyboard.press('Tab')
     assert.ok(await form.locator('button').evaluate(button => button === document.activeElement))
@@ -35,7 +35,7 @@ async function checkSignup(page, form, name, email) {
     return { status: response.status(), id }
   }
   const field = form.locator('[name=senha]')
-  await field.fill('curta123')
+  await field.fill('á'.repeat(11))
   const invalid = await submit()
   assert.equal(invalid.status, 400)
   await checkField(page, form, 'senha', message)
@@ -49,7 +49,7 @@ async function checkSignup(page, form, name, email) {
   await session.detach()
   const focused = nodes.find(node => node.role.value === 'textbox' &&
     node.properties.some(p => p.name === 'focused' && p.value.value))
-  assert.match(focused.name.value, /Senha/)
+  assert.equal(focused.name.value, 'Senha (12 a 256 caracteres)')
   assert.ok(focused.description.value.includes(message))
   assert.ok(focused.properties.some(p => p.name === 'invalid' && p.value.value === 'true'))
   if (process.env.SCREENSHOT_DIR) {

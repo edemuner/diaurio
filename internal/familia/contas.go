@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/mail"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/edemuner/diaurio/internal/validacao"
 	"golang.org/x/crypto/argon2"
@@ -19,8 +20,8 @@ type Service struct{ DB *sql.DB }
 var (
 	InvalidName   = validacao.New("nome", "nome_invalido", "Informe seu nome com até 100 bytes.")
 	InvalidEmail  = validacao.New("email", "email_invalido", "Informe um e-mail válido com até 254 bytes.")
-	ShortPassword = validacao.New("senha", "senha_curta", "Use uma senha de pelo menos 12 bytes.")
-	LongPassword  = validacao.New("senha", "senha_longa", "Use uma senha de até 256 bytes. Letras com acento podem ocupar mais de 1 byte.")
+	ShortPassword = validacao.New("senha", "senha_curta", "Use uma senha de pelo menos 12 caracteres.")
+	LongPassword  = validacao.New("senha", "senha_longa", "Use uma senha de até 256 caracteres.")
 	Unauthorized  = errors.New("Entre novamente ou confira seu e-mail e senha.")
 	Conflict      = errors.New("Não foi possível cadastrar essa conta.")
 	Unavailable   = errors.New("Grupo ou convite indisponível.")
@@ -47,10 +48,14 @@ func derive(password string, salt []byte) ([]byte, error) {
 
 func validName(name string) bool { return name != "" && len(name) <= 100 }
 func newPassword(password string) ([]byte, []byte, error) {
-	if len(password) < 12 {
+	if !utf8.ValidString(password) {
+		return nil, nil, validacao.New("senha", "senha_invalida", "Use uma senha com caracteres válidos.")
+	}
+	length := utf8.RuneCountInString(password)
+	if length < 12 {
 		return nil, nil, ShortPassword
 	}
-	if len(password) > 256 {
+	if length > 256 {
 		return nil, nil, LongPassword
 	}
 	salt := make([]byte, 16)

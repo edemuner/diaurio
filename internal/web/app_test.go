@@ -38,8 +38,8 @@ func TestCadastroInvalido(t *testing.T) {
 	for _, tc := range []struct{ nome, email, senha, campo, aviso string }{
 		{"   ", "ana@example.org", "senha-ficticia", "nome", "Informe seu nome"},
 		{"Ana", "invalido", "senha-ficticia", "email", "Informe um e-mail"},
-		{"Ana", "ana@example.org", "curta123", "senha", "Use uma senha"},
-		{"Ana", "ana@example.org", strings.Repeat("á", 129), "senha", "Use uma senha"},
+		{"Ana", "ana@example.org", strings.Repeat("á", 11), "senha", "Use uma senha de pelo menos 12 caracteres."},
+		{"Ana", "ana@example.org", strings.Repeat("🐶", 257), "senha", "Use uma senha de até 256 caracteres."},
 	} {
 		form := url.Values{"nome": {tc.nome}, "email": {tc.email}, "senha": {tc.senha}}
 		r := httptest.NewRequest("POST", "https://example.org/cadastro", strings.NewReader(form.Encode()))

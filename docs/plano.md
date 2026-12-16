@@ -122,7 +122,7 @@ Conforme [D17](decisoes.md), migrar cadastro, entrada, saída, famílias, convit
 1. Documentar no [OpenAPI](../api/openapi.yaml) as operações, os códigos HTTP e os esquemas de sucesso e erro. Reaproveitar o código de motivo da etapa 3.1. Exemplo de resposta HTTP 400 ao cadastro com senha curta (formato proposto, com ID no cabeçalho `X-Request-ID`).
 
    ```json
-   {"code":"senha_curta","field":"senha","message":"A senha deve ter pelo menos 12 bytes."}
+   {"code":"senha_curta","field":"senha","message":"Use uma senha de pelo menos 12 caracteres."}
    ```
 
 2. Usar JavaScript com `fetch` para enviar e receber dados em JSON. Manter `multipart/form-data` para envio de fotos e a resposta binária para leitura autorizada. O cliente apresenta as mensagens da etapa 3.2, trata falhas de rede e atualiza os dados exibidos sem recarregar a página.

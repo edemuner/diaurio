@@ -30,6 +30,8 @@ D18. Em 15/12/2026, o solicitante pediu a implementação da etapa 3.1 conforme 
 
 D19. Em 15/12/2026, o solicitante pediu a implementação da etapa 3.2 conforme D16, sem ressalvas adicionais. A entrega cobre os formulários atuais em HTML. A migração para a API JSON permanece na etapa 3.3.
 
+D20. Em 16/12/2026, o solicitante pediu que o tamanho da senha fosse informado em caracteres. No cadastro e na redefinição, a faixa de 12 a 256 passa a contar pontos de código Unicode. Alterar apenas o texto manteria a divergência para letras acentuadas e emojis. A regra substitui a contagem em bytes para senhas novas. O login continua aceitando senhas anteriores e D04 permanece em vigor.
+
 ## Decisões técnicas aprovadas
 
 | ID | Escolha | Motivo e consequência |
