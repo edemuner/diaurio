@@ -29,6 +29,11 @@ async function checkSignup(page, form, name, email) {
     const [response] = await Promise.all([
       page.waitForResponse(base + '/cadastro'), page.keyboard.press('Enter')
     ])
+    assert.equal(response.request().resourceType(), 'fetch')
+    assert.equal(response.request().headers()['content-type'], 'application/json')
+    assert.equal(response.headers()['content-type'], 'application/json')
+    const result = await response.json()
+    assert.deepEqual(result, response.ok() ? { ok: true } : { code: 'senha_curta', field: 'senha', message })
     const id = response.headers()['x-request-id']
     assert.ok(id)
     console.log(response.status(), id)
@@ -70,7 +75,9 @@ async function account(browser, name, link = base) {
     viewport: { width: 375, height: 760 }, colorScheme: name === 'João' ? 'dark' : 'light'
   })
   page.setDefaultTimeout(8000)
+  page.on('pageerror', error => { throw error })
   await page.goto(link)
+  await page.evaluate(() => { window.initialDocument = document })
   const email = randomUUID() + '@example.org'
   if (link !== base) await page.locator('.info').waitFor()
   if (name === 'Ana') {
@@ -97,6 +104,7 @@ async function account(browser, name, link = base) {
     }
     await form.locator('[name=senha]').fill(password)
     await form.locator('button').click()
+    if (path === '/cadastro') await page.getByText(/Conta criada/).waitFor()
   }
   await page.getByText('Sair', { exact: true }).waitFor()
   return page
@@ -119,12 +127,24 @@ async function test() {
     await joao.getByText('Entrar em Casa Verde?').waitFor()
     await joao.getByText('Aceitar convite').click()
     await joao.getByText('Ana', { exact: true }).waitFor()
-    await ana.goto(base)
+    await ana.getByText('Voltar às famílias').click()
     await ana.getByText('João', { exact: true }).waitFor()
     const bia = await account(browser, 'Bia', link)
     await bia.getByText('Grupo ou convite indisponível.').waitFor()
-    await bia.goto(base)
+    await bia.getByText('Voltar às famílias').click()
+    await bia.getByText(/ainda não participa/).waitFor()
     assert.equal(await bia.getByText('Casa Verde').count(), 0)
+    await bia.getByLabel('Nome da família').fill('Casa Azul')
+    await bia.getByText('Criar família').click()
+    await bia.getByText('Cadastrar cão').click()
+    await bia.getByLabel('Nome do cão').fill('Sol')
+    const [profile] = await Promise.all([
+      bia.waitForResponse(base + '/caes'), bia.getByText('Salvar cão').click()
+    ])
+    assert.equal(profile.request().headers()['content-type'], 'application/json')
+    assert.deepEqual(await profile.json(), { ok: true })
+    await bia.getByText('Sol', { exact: true }).waitFor()
+    assert.equal(await bia.locator('img').count(), 0)
     console.log('Família verificada em três contextos do Chrome.')
     await ana.getByText(/Ainda não há cães/).waitFor()
     const png = await ana.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
@@ -151,7 +171,11 @@ async function test() {
       await ana.locator('[name=foto]').setInputFiles({
         name: 'teste.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')
       })
-      await ana.getByText('Salvar cão').click()
+      const [saved] = await Promise.all([
+        ana.waitForResponse(base + '/caes'), ana.getByText('Salvar cão').click()
+      ])
+      assert.match(saved.request().headers()['content-type'], /^multipart\/form-data;/)
+      assert.deepEqual(await saved.json(), { ok: true })
       const card = ana.locator('article').filter({ hasText: name })
       await card.getByText('Registrar peso').click()
       if (name === 'Bento') {
@@ -170,28 +194,70 @@ async function test() {
         await card.getByLabel('Data da pesagem').fill(today)
       }
       await card.getByLabel('Peso (kg)').fill('9,125')
+      if (name === 'Mel') {
+        const key = await card.locator('[name=chave]').inputValue()
+        // A escrita chega ao servidor, mas a resposta se perde.
+        await ana.route('**/pesagens', async route => {
+          const saved = await route.fetch()
+          assert.deepEqual(await saved.json(), { ok: true })
+          await route.abort()
+        }, { times: 1 })
+        await card.getByText('Salvar peso').click()
+        await card.getByRole('alert').filter({ hasText: 'conexão' }).waitFor()
+        assert.equal(await card.locator('[name=chave]').inputValue(), key)
+        assert.equal(await card.getByLabel('Peso (kg)').inputValue(), '9,125')
+      }
+      if (name === 'Lua') {
+        await ana.route('**/hoje', route => route.abort(), { times: 1 })
+      }
       await card.getByText('Salvar peso').click()
+      if (name === 'Lua') {
+        await ana.getByText('Pesagem registrada.').waitFor()
+        await ana.getByText('Tentar novamente').click()
+      }
       await card.getByText('9,125 kg').waitFor()
     }
-    await joao.goto(base)
+    await joao.getByText('DiÁUrio').click()
+    await joao.locator('article').last().waitFor()
+    await joao.locator('article').first().getByText('Ver perfil').click()
+    await joao.getByText('Teste <texto> & "aspas"').waitFor()
     const first = joao.locator('article').first()
     const photo = await first.locator('img').getAttribute('src')
     const data = await first.locator('form').evaluate(form => Object.fromEntries(new FormData(form)))
     const send = (page, peso) => page.request.post(base + '/pesagens', {
-      form: { ...data, data: '2021-01-01', peso }, headers: { Origin: base }, maxRedirects: 0
+      data: { ...data, data: '2021-01-01', peso }, headers: { Origin: base }, maxRedirects: 0
     }).then(response => response.status())
     assert.equal((await bia.request.get(base + photo)).status(), 404)
     assert.equal(await send(bia, '5'), 404)
-    assert.deepEqual(await Promise.all([send(joao, '5'), send(joao, '5')]), [303, 303])
+    assert.deepEqual(await Promise.all([send(joao, '5'), send(joao, '5')]), [200, 200])
     assert.equal(await send(joao, '6'), 409)
+    const [updated] = await Promise.all([
+      joao.waitForResponse(base + '/hoje'), joao.getByText('DiÁUrio').click()
+    ])
+    const { familias } = await updated.json()
+    assert.equal(familias.length, 1)
+    assert.equal(familias[0].caes.length, 3)
+    assert.ok(familias[0].caes.every(dog => dog.peso === '9,125' && dog.foto))
+    await joao.waitForFunction(() => !document.querySelector('main').hasAttribute('aria-busy'))
     for (const colorScheme of ['light', 'dark']) {
       await joao.emulateMedia({ colorScheme })
-      await joao.goto(base)
+      await joao.waitForFunction(() => [...document.images].every(img => img.complete))
       assert.equal(await joao.locator('article').count(), 3)
       assert.equal(await joao.getByText('9,125 kg').count(), 3)
       assert.equal(await joao.locator('article').filter({ hasText: /anos/ }).count(), 3)
       assert.ok(await joao.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         [...document.images].every(img => img.naturalWidth > 0)))
+    }
+    await joao.getByText('Sair').click()
+    await joao.getByText('Primeiro acesso').waitFor()
+    assert.equal((await joao.request.get(base + photo)).status(), 401)
+    assert.deepEqual(await (await joao.request.get(base + '/hoje')).json(), { autenticado: false, familias: [] })
+    await bia.context().clearCookies()
+    await bia.getByText('Criar convite').click()
+    await bia.getByRole('alert').filter({ hasText: 'Entre novamente' }).waitFor()
+    assert.equal(await bia.locator('article').count(), 0)
+    for (const page of [ana, joao, bia]) {
+      assert.equal(await page.evaluate(() => document === window.initialDocument), true)
     }
     console.log('Três perfis, fotos privadas, temas, pesagens e reenvio verificados.')
   } finally {

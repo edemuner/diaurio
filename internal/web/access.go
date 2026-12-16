@@ -37,6 +37,8 @@ func accessLog(log *slog.Logger, next http.Handler) http.Handler {
 		start := time.Now()
 		id := rand.Text()
 		w.Header().Set("X-Request-ID", id)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		res := &response{ResponseWriter: w}
 		next.ServeHTTP(res, r)
 		if res.status == 0 {

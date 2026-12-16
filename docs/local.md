@@ -36,13 +36,33 @@ O script usa um projeto temporário, senha aleatória e porta 18081 (ajustável 
 
 Para repetir apenas os testes no projeto local, use `docker compose run --build --rm test` e depois `docker compose --profile test down`. Fora do Compose, `go test -race ./...` pula a integração se TEST_DATABASE_URL estiver ausente. Aponte essa variável somente para um banco descartável.
 
+## Atualizar para a etapa 3.3
+
+Execute `docker compose up --build --wait` com COMPOSE_FILE definido como na primeira execução. O binário Go inclui a página inicial e o [cliente JavaScript](../internal/web/app.js). Não há migração de banco nem etapa de compilação separada do JavaScript. Reabra a página nas abas antigas após a atualização.
+
+Os caminhos dos POST foram mantidos. Clientes que enviavam `application/x-www-form-urlencoded` e esperavam páginas HTML ou redirecionamentos precisam seguir o [contrato OpenAPI](../api/openapi.yaml). O servidor recusa esse tipo de conteúdo com HTTP 415. Envie um objeto JSON com campos de texto e `Content-Type: application/json`. Para sair, envie `{}`. Para cadastrar um cão com foto, envie os campos e o arquivo em `multipart/form-data`. A leitura privada da foto continua em JPEG.
+
+A página consulta `GET /hoje` ao abrir, ao entrar e após alterações na família, nos cães ou nas pesagens. Sem sessão válida, a resposta é `{"autenticado":false,"familias":[]}`. Com sessão, cada família inclui os responsáveis, os cartões e o dia local em `hoje` (AAAA-MM-DD). O navegador usa essa data nos formulários. As datas exibidas no cartão vêm em DD/MM/AAAA. O link de convite guarda o código no fragmento após `#`. O cliente retira o fragmento da barra de endereço e usa o código no corpo dos POST de conferência e aceite.
+
+Para conferir a troca de dados, abra a aba Rede e filtre por Fetch/XHR. Envie o cadastro com senha curta e depois corrija o campo. Confira os dois corpos de resposta e os IDs conforme [o roteiro de diagnóstico](#investigar-uma-requisição). A aba não deve carregar outro documento.
+
+```json
+{"code":"senha_curta","field":"senha","message":"Use uma senha de pelo menos 12 caracteres."}
+```
+
+```json
+{"ok":true}
+```
+
+A API devolve `code` e `message` nos erros e inclui `field` quando há um campo a corrigir. Se a conexão falhar ou a resposta demorar mais de 30 segundos, o cliente avisa e não reenvia automaticamente. A gravação pode ter ocorrido. Para um perfil ou peso, repita os mesmos dados no formulário aberto para reutilizar a chave. Mudar os dados de uma chave já gravada retorna 409. Para outras ações, confira o resultado antes de repetir. Se a gravação foi confirmada e apenas a leitura de Hoje falhou, **Tentar novamente** repete a consulta.
+
 ## Contas e família
 
-A migração 002 cria contas, sessões, famílias, membros e convites na subida. Para reproduzir em desenvolvimento, use dois perfis de navegador separados e a mesma origem `http://localhost:8080`. O navegador precisa aceitar cookies Secure em localhost. Fora do ambiente local, use HTTPS e preserve o Host no proxy. Os formulários exigem Origin da própria aplicação. O link de convite requer JavaScript.
+A migração 002 cria contas, sessões, famílias, membros e convites na subida. Para reproduzir em desenvolvimento, use dois perfis de navegador separados e a mesma origem `http://localhost:8080`. O navegador precisa aceitar cookies Secure em localhost. Fora do ambiente local, use HTTPS e preserve o Host no proxy. A interface requer JavaScript. Os POST exigem Origin da própria aplicação.
 
 1. Cadastre Ana com um e-mail fictício e senha de 12 a 256 caracteres. Entre, crie Casa Verde e confira o fuso IANA sugerido. Só o administrador ativo pode criar convites.
 2. Clique em **Criar convite**. Copie o link inteiro e abra no segundo perfil. Em uso real, compartilhe por canal privado. Qualquer pessoa com o link e uma conta elegível pode entrar. O link expira em 24 horas.
-3. Na mesma aba, cadastre João, entre, confira Casa Verde e aceite. Atualize a página de Ana. Ambos devem ver os dois nomes.
+3. Na mesma aba, cadastre João, entre, confira Casa Verde e aceite. Na aba de Ana, use **Voltar às famílias**. Ambos devem ver os dois nomes.
 4. Em outro perfil, crie Bia e Casa Azul. Confira que Casa Verde não aparece e que o link usado falha. O teste TestFamilias também força a expiração no banco descartável e simula dois aceites simultâneos.
 
 A sessão dura 30 dias. **Sair** revoga apenas a sessão atual. Cadastro e entrada compartilham um limite de 12 tentativas por minuto por IP no processo. Um proxy pode concentrar clientes no mesmo limite. Não há verificação de titularidade de e-mail.
@@ -77,17 +97,17 @@ No teste do navegador, Ana usa o tema claro e João usa o escuro. Para conferir 
 3. Digite uma senha válida. O aviso desaparece ao editar. Pressione Tab e Enter novamente e confira a confirmação junto à entrada, com o e-mail preenchido.
 4. Tente entrar com a senha incorreta. O aviso geral fica junto ao botão **Entrar**. O servidor não devolve a senha.
 
-No perfil, escolha uma imagem inválida e confira se **Cadastrar cão** permanece aberto com os textos preenchidos. Se uma validação no servidor exigir novo envio, selecione a foto novamente. Na pesagem, experimente um peso zero e depois uma data anterior ao nascimento. Confira se apenas o cartão correspondente abre para correção. O envio corrigido usa a mesma chave.
+No perfil, escolha uma imagem inválida e confira se **Cadastrar cão** permanece aberto com os textos preenchidos. Substitua a foto inválida. Se outro campo precisar de correção, a imagem selecionada continua no formulário. Na pesagem, experimente um peso zero e depois uma data anterior ao nascimento. Confira se apenas o cartão correspondente abre para correção. O envio corrigido usa a mesma chave.
 
-O navegador orienta sobre campos obrigatórios, formato de e-mail, datas e tamanho da foto. A validação no servidor continua valendo. Erros de origem ou de leitura do corpo da requisição podem retornar texto simples. Os formulários ainda recebem páginas HTML completas.
+O navegador orienta sobre campos obrigatórios, formato de e-mail, datas e tamanho da foto. A validação no servidor continua valendo.
 
 ## Cães e Hoje
 
 Ao subir a nova imagem, a migração 003 cria os perfis e pesagens. O Compose monta o volume privado `fotos` em `/fotos`. Preserve esse volume junto com `dados` ao copiar ou restaurar a instalação. Pause as escritas durante a cópia e restaure os dois volumes do mesmo instante antes de iniciar a aplicação. O comando `docker compose down -v` apaga ambos.
 
-Entre em uma família e abra **Cadastrar cão**. Só o nome é obrigatório. Fotos JPEG ou PNG de até 5 MiB e 16 megapixels são convertidas para JPEG sem metadados. Em **Ver perfil**, confira as informações compartilhadas. Em **Registrar peso**, informe kg com até três casas decimais e uma data entre o nascimento, se conhecido, e hoje no fuso da família. O cartão mostra a medição de data mais recente. Na mesma data prevalece a última inserção. Atualize a página no segundo aparelho para conferir.
+Entre em uma família e abra **Cadastrar cão**. Só o nome é obrigatório. Fotos JPEG ou PNG de até 5 MiB e 16 megapixels são convertidas para JPEG sem metadados. Em **Ver perfil**, confira as informações compartilhadas. Em **Registrar peso**, informe kg com até três casas decimais e uma data entre o nascimento, se conhecido, e hoje no fuso da família. O cartão mostra a medição de data mais recente. Na mesma data prevalece a última inserção. No segundo aparelho, toque em **DiÁUrio** para consultar Hoje novamente.
 
-O teste no navegador acima também cadastra três cães com imagens sintéticas, registra pesagens e verifica os cartões nos temas claro e escuro. A preferência acompanha o sistema.
+O teste no navegador acima também cadastra três cães com imagens sintéticas, registra pesagens e verifica os cartões nos temas claro e escuro. Simula a perda da resposta após salvar uma pesagem e uma falha na consulta de Hoje. Confere o reenvio, a saída e a permanência no mesmo documento nos três contextos. A preferência acompanha o sistema.
 
 ## Investigar uma requisição
 
@@ -103,6 +123,6 @@ Em ambiente descartável, abra a aba Rede do navegador e cadastre uma conta fict
 docker compose -f deploy/compose.yaml logs app | grep -F '"request_id":"ID_COPIADO"'
 ```
 
-Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis no cadastro são `senha_longa`, `senha_invalida` (UTF-8 inválido), `nome_invalido` e `email_invalido`. Repita com senha de 12 a 256 caracteres. A criação retorna 200 com outro ID e sem campo ou motivo.
+Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis no cadastro são `senha_longa`, `nome_invalido` e `email_invalido`. O servidor rejeita JSON com UTF-8 inválido antes de validar os campos. Repita com senha de 12 a 256 caracteres. A criação retorna 200 com outro ID e sem campo ou motivo.
 
 A validação de campo também registra códigos para família, perfil, foto e pesagem, como `fuso_invalido` e `peso_invalido`. O servidor gera o ID a cada requisição. A rota usa o padrão registrado e fica vazia quando nenhuma rota foi selecionada. Os eventos de acesso omitem valores do formulário, parâmetros da URL, cookies e tokens.

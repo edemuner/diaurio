@@ -36,7 +36,7 @@ Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Hist�
 
 ## 3. Organização proposta
 
-A partir da etapa 3.3, um binário Go servirá o HTML inicial, CSS, JavaScript e a API JSON na mesma origem, conforme [D17](decisoes.md). Os adaptadores HTTP chamam os mesmos serviços de aplicação. Cada domínio mantém suas regras e consultas SQL. A camada de apresentação agrega leituras para Hoje. Agenda cria ocorrências, rotina registra execuções e saúde valida vínculos com tratamentos. Uma transação coordena a conclusão. Sem chamadas HTTP internas.
+Desde a etapa 3.3, um binário Go serve o HTML inicial, CSS, JavaScript e a API JSON na mesma origem, conforme [D17](decisoes.md). Os adaptadores HTTP chamam os mesmos serviços de aplicação. Cada domínio mantém suas regras e consultas SQL. A camada de apresentação agrega leituras para Hoje. Agenda cria ocorrências, rotina registra execuções e saúde valida vínculos com tratamentos. Uma transação coordena a conclusão. Sem chamadas HTTP internas.
 
     cmd/diaurio/            inicialização e comandos administrativos
     internal/
@@ -115,11 +115,11 @@ Conforme [D16](decisoes.md), definir componentes visuais reutilizáveis na etapa
 
 Validar o cadastro a 375 × 760 nos temas claro e escuro. Conferir navegação por teclado, leitura do aviso por tecnologia assistiva e ausência de mensagem antiga após a correção. Veja o [roteiro de teste](local.md) e as [verificações da etapa](STATUS.md).
 
-### Etapa 3.3 • JavaScript e API JSON
+### Etapa 3.3 • JavaScript e API JSON (verificada localmente)
 
 Conforme [D17](decisoes.md), migrar cadastro, entrada, saída, famílias, convites, Hoje, perfis, fotos e pesagens. Aplicar o mesmo padrão aos fluxos futuros.
 
-1. Documentar no [OpenAPI](../api/openapi.yaml) as operações, os códigos HTTP e os esquemas de sucesso e erro. Reaproveitar o código de motivo da etapa 3.1. Exemplo de resposta HTTP 400 ao cadastro com senha curta (formato proposto, com ID no cabeçalho `X-Request-ID`).
+1. Documentar no [OpenAPI](../api/openapi.yaml) as operações, os códigos HTTP e os esquemas de sucesso e erro. Reaproveitar o código de motivo da etapa 3.1. Exemplo de resposta HTTP 400 ao cadastro com senha curta (ID no cabeçalho `X-Request-ID`).
 
    ```json
    {"code":"senha_curta","field":"senha","message":"Use uma senha de pelo menos 12 caracteres."}

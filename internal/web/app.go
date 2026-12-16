@@ -3,25 +3,23 @@ package web
 import (
 	"database/sql"
 	_ "embed"
-	"errors"
-	"html/template"
 	"io"
 	"log/slog"
 	"mime/multipart"
 	"net"
 	"net/http"
-	"net/url"
 	"sync"
 	"time"
 
 	"github.com/edemuner/diaurio/internal/caes"
 	"github.com/edemuner/diaurio/internal/familia"
-	"github.com/edemuner/diaurio/internal/validacao"
 )
 
 //go:embed index.html
 var html string
-var page = template.Must(template.New("familia").Funcs(template.FuncMap{"key": caes.Key}).Parse(html))
+
+//go:embed app.js
+var script string
 
 type application struct {
 	dogs     caes.Service
@@ -33,15 +31,30 @@ type application struct {
 }
 
 func Application(db *sql.DB, log *slog.Logger) http.Handler {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
 	a := &application{dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health(db.PingContext))
-	mux.HandleFunc("GET /{$}", a.handle)
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Referrer-Policy", "same-origin")
+		w.Header().Set("X-Frame-Options", "DENY")
+		io.WriteString(w, html)
+	})
+	mux.HandleFunc("GET /app.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		io.WriteString(w, script)
+	})
+	mux.HandleFunc("GET /hoje", a.handle)
 	mux.HandleFunc("GET /caes/{id}/foto", a.handle)
 	for _, path := range []string{"caes", "pesagens", "cadastro", "entrar", "sair", "familias", "convidar", "conferir", "aceitar"} {
 		mux.HandleFunc("POST /"+path, a.handle)
 	}
-	return accessLog(log, http.NewCrossOriginProtection().Handler(mux))
+	protection := http.NewCrossOriginProtection()
+	protection.SetDenyHandler(http.HandlerFunc(denyOrigin))
+	return accessLog(log, protection.Handler(mux))
 }
 
 func (a *application) limited(remote string) bool {
@@ -57,171 +70,118 @@ func (a *application) limited(remote string) bool {
 }
 
 func (a *application) handle(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "same-origin")
-	w.Header().Set("X-Frame-Options", "DENY")
-	if r.Method == "POST" {
+	var fields map[string]string
+	if r.Method == http.MethodPost {
 		origin := r.Header.Get("Origin")
 		if origin != "https://"+r.Host && origin != "http://"+r.Host {
-			http.Error(w, "Origem inválida.", 403)
+			denyOrigin(w, r)
 			return
 		}
-		if r.URL.Path == "/caes" {
-			r.Body = http.MaxBytesReader(w, r.Body, caes.MaxPhoto+65536)
-			if r.ParseMultipartForm(1<<20) != nil {
-				http.Error(w, "Confira o formulário e o tamanho da foto (até 5 MiB).", 400)
-				return
-			}
-		} else {
-			limit := int64(4096)
-			if r.URL.Path == "/cadastro" {
-				// Até 256 caracteres de 4 bytes, mais nome e e-mail, com escape de URL.
-				limit = 8192
-			}
-			r.Body = http.MaxBytesReader(w, r.Body, limit)
-			if r.ParseForm() != nil {
-				http.Error(w, "Dados inválidos.", 400)
-				return
-			}
+		var err error
+		fields, err = readFields(w, r)
+		if err != nil {
+			a.failure(w, r, err)
+			return
 		}
 	}
-	v := view{}
-	err := a.run(w, r, &v)
-	status := 200
-	var validation *validacao.Error
-	var field string
-	switch {
-	case err == nil:
-		if r.PathValue("id") != "" {
-			return
-		}
-		if r.Method == "POST" && v.Link == "" && v.Preview == "" && !v.Registered {
-			http.Redirect(w, r, "/", 303)
-			return
-		}
-	case errors.As(err, &validation):
-		status = 400
-		field = validation.Field
-		res := w.(*response)
-		res.field, res.reason = field, validation.Code
-	case err == caes.InvalidKey:
-		status = 400
-	case err == familia.Unauthorized:
-		status = 401
-	case err == familia.Unavailable:
-		status = 404
-	case err == familia.Conflict || err == caes.Conflict:
-		status = 409
-	case err == familia.Busy:
-		status = 429
-	default:
-		a.log.With("request_id", w.Header().Get("X-Request-ID")).Error("falha ao processar solicitação", "rota", r.Pattern)
-		status = 503
-		err = errors.New("Serviço indisponível. Tente novamente mais tarde.")
-	}
+	data, err := a.run(w, r, fields)
 	if err != nil {
-		if loadErr := a.showError(r, &v, field, err); loadErr != nil {
-			a.log.With("request_id", w.Header().Get("X-Request-ID")).Error("falha ao carregar famílias", "rota", r.Pattern)
-			status = 503
-			v.Failure = "Não foi possível carregar a família. Tente novamente mais tarde."
-		}
+		a.failure(w, r, err)
+		return
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	if page.Execute(w, v) != nil {
-		a.log.With("request_id", w.Header().Get("X-Request-ID")).Error("falha ao exibir página")
+	if r.PathValue("id") == "" {
+		if data == nil {
+			data = map[string]bool{"ok": true}
+		}
+		writeJSON(w, 200, data)
 	}
 }
 
-func (a *application) run(w http.ResponseWriter, r *http.Request, v *view) error {
+func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]string) (any, error) {
 	ctx := r.Context()
 	s := a.service
-	p := r.PostForm.Get
 	cookie := &http.Cookie{Name: "__Host-diaurio", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 86400}
 	if r.URL.Path == "/cadastro" || r.URL.Path == "/entrar" {
 		if a.limited(r.RemoteAddr) {
-			return familia.Busy
+			return nil, familia.Busy
 		}
 		if r.URL.Path == "/cadastro" {
-			if err := s.Register(ctx, p("nome"), p("email"), p("senha")); err != nil {
-				return err
-			}
-			v.Registered = true
-			v.Login.Values = url.Values{"email": {p("email")}}
-			return nil
+			return nil, s.Register(ctx, p["nome"], p["email"], p["senha"])
 		}
-		token, err := s.Login(ctx, p("email"), p("senha"))
+		token, err := s.Login(ctx, p["email"], p["senha"])
 		if err != nil {
-			return err
+			return nil, err
 		}
 		cookie.Value = token
 		http.SetCookie(w, cookie)
-		return nil
+		return nil, nil
 	}
 	current, err := r.Cookie(cookie.Name)
 	if err != nil {
-		if r.URL.Path == "/" {
-			return nil
+		if r.URL.Path == "/hoje" {
+			return guest(), nil
 		}
-		return familia.Unauthorized
+		return nil, familia.Unauthorized
 	}
 	if r.URL.Path == "/sair" {
 		if err := s.Logout(ctx, current.Value); err != nil {
-			return err
+			return nil, err
 		}
 		cookie.MaxAge = -1
 		http.SetCookie(w, cookie)
-		return nil
+		return nil, nil
 	}
 	user, err := s.User(ctx, current.Value)
 	if err != nil {
-		if err == familia.Unauthorized && r.URL.Path == "/" {
-			return nil
+		if err == familia.Unauthorized && r.URL.Path == "/hoje" {
+			return guest(), nil
 		}
-		return err
+		return nil, err
 	}
-	v.user = user
 	if id := r.PathValue("id"); id != "" {
 		file, err := a.dogs.Photo(ctx, user, id)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		defer file.Close()
 		w.Header().Set("Content-Type", "image/jpeg")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if _, err = io.Copy(w, file); err != nil {
 			a.log.With("request_id", w.Header().Get("X-Request-ID")).Error("falha ao enviar foto")
 		}
-		return nil
+		return nil, nil
 	}
 	switch r.URL.Path {
 	case "/caes":
 		var photo multipart.File
-		if files := r.MultipartForm.File["foto"]; len(files) > 0 {
-			if len(files) != 1 || files[0].Size > caes.MaxPhoto {
-				return caes.InvalidPhoto
+		if r.MultipartForm != nil {
+			files := r.MultipartForm.File["foto"]
+			if len(files) > 1 || len(files) == 1 && files[0].Size > caes.MaxPhoto {
+				return nil, caes.InvalidPhoto
 			}
-			photo, err = files[0].Open()
-			if err != nil {
-				return err
+			if len(files) == 1 {
+				photo, err = files[0].Open()
+				if err != nil {
+					return nil, err
+				}
+				defer photo.Close()
 			}
-			defer photo.Close()
 		}
-		profile := caes.Profile{Breed: p("raca"), Sex: p("sexo"), Neutered: p("castrado"), Allergies: p("alergias"), Conditions: p("condicoes"), Diet: p("restricoes"), Notes: p("notas")}
-		return a.dogs.Create(ctx, user, p("familia"), p("chave"), p("nome"), p("nascimento"), profile, photo)
+		profile := caes.Profile{Breed: p["raca"], Sex: p["sexo"], Neutered: p["castrado"], Allergies: p["alergias"], Conditions: p["condicoes"], Diet: p["restricoes"], Notes: p["notas"]}
+		return nil, a.dogs.Create(ctx, user, p["familia"], p["chave"], p["nome"], p["nascimento"], profile, photo)
 	case "/pesagens":
-		return a.dogs.Weigh(ctx, user, p("cao"), p("chave"), p("data"), p("peso"))
-	case "/":
-		return a.loadHome(ctx, v)
+		return nil, a.dogs.Weigh(ctx, user, p["cao"], p["chave"], p["data"], p["peso"])
+	case "/hoje":
+		return a.loadHome(ctx, user)
 	case "/familias":
-		err = s.Create(ctx, user, p("nome"), p("fuso"))
+		return nil, s.Create(ctx, user, p["nome"], p["fuso"])
 	case "/convidar":
-		v.Link, err = s.Invite(ctx, user, p("familia"))
+		token, err := s.Invite(ctx, user, p["familia"])
+		return map[string]string{"convite": token}, err
 	case "/conferir":
-		v.Token = p("convite")
-		v.Preview, err = s.Preview(ctx, user, v.Token)
+		name, err := s.Preview(ctx, user, p["convite"])
+		return map[string]string{"nome": name}, err
 	case "/aceitar":
-		err = s.Accept(ctx, user, p("convite"))
+		return nil, s.Accept(ctx, user, p["convite"])
 	}
-	return err
+	return nil, familia.Unavailable
 }

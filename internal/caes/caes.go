@@ -2,7 +2,6 @@ package caes
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -34,9 +33,6 @@ var InvalidKey = errors.New("Formulário inválido. Volte ao início e tente nov
 var InvalidPhoto = validacao.New("foto", "foto_invalida", "Escolha uma foto JPEG ou PNG de até 5 MiB e 16 megapixels.")
 var keyPattern = regexp.MustCompile("^[a-f0-9]{32}$")
 var kgPattern = regexp.MustCompile(`^[0-9]{1,3}([.,][0-9]{1,3})?$`)
-
-func Key() string       { return fmt.Sprintf("%x", randBytes()) }
-func randBytes() []byte { b := make([]byte, 16); rand.Read(b); return b }
 
 func grams(kg string) int {
 	if !kgPattern.MatchString(kg) {

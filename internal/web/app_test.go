@@ -1,84 +1,61 @@
 package web
 
 import (
+	"encoding/json"
+	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 )
 
+func post(h http.Handler, origin, format, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("POST", "https://example.org/cadastro", strings.NewReader(body))
+	r.Header.Set("Origin", origin)
+	r.Header.Set("Content-Type", format)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func checkProblem(t *testing.T, w *httptest.ResponseRecorder, status int, code, field string) problem {
+	t.Helper()
+	var p problem
+	if w.Code != status || w.Header().Get("Content-Type") != "application/json" ||
+		w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Request-ID") == "" ||
+		json.Unmarshal(w.Body.Bytes(), &p) != nil || p.Code != code || p.Field != field || p.Message == "" {
+		t.Fatalf("resposta inesperada: %d %s", w.Code, w.Body)
+	}
+	return p
+}
+
 func TestProtecoes(t *testing.T) {
 	h := Application(nil, nil)
-	for i := 0; i < 15; i++ {
-		r := httptest.NewRequest("POST", "https://example.org/cadastro", nil)
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		want := 400
-		switch i {
-		case 0:
-			want = 403
-		case 1:
-			r.Header.Set("Origin", "https://outro.example.org")
-			want = 403
-		default:
-			r.Header.Set("Origin", "https://example.org")
-		}
-		if i == 14 {
-			want = 429
-		}
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if w.Code != want {
-			t.Fatalf("tentativa %d: %d", i, w.Code)
-		}
+	for _, origin := range []string{"", "https://outro.example.org"} {
+		checkProblem(t, post(h, origin, "application/json", "{}"), 403, "origem_invalida", "")
 	}
+	const origin = "https://example.org"
+	checkProblem(t, post(h, origin, "application/x-www-form-urlencoded", "nome=x"), 415, "formato_invalido", "")
+	for _, body := range []string{"", "null", "[]", "{}{}", `{"nome":null}`, `{"senha":123}`, "{", "{\"nome\":\"\xff\"}", strings.Repeat(" ", 8192) + "{}"} {
+		checkProblem(t, post(h, origin, "application/json", body), 400, "dados_invalidos", "")
+	}
+	for range 12 {
+		checkProblem(t, post(h, origin, "application/json", "{}"), 400, "nome_invalido", "nome")
+	}
+	checkProblem(t, post(h, origin, "application/json", "{}"), 429, "limite_atingido", "")
 }
 
 func TestCadastroInvalido(t *testing.T) {
-	for _, tc := range []struct{ nome, email, senha, campo, aviso string }{
-		{"   ", "ana@example.org", "senha-ficticia", "nome", "Informe seu nome"},
-		{"Ana", "invalido", "senha-ficticia", "email", "Informe um e-mail"},
-		{"Ana", "ana@example.org", strings.Repeat("á", 11), "senha", "Use uma senha de pelo menos 12 caracteres."},
-		{"Ana", "ana@example.org", strings.Repeat("🐶", 257), "senha", "Use uma senha de até 256 caracteres."},
+	for _, tc := range []struct{ nome, email, senha, campo, codigo, aviso string }{
+		{"   ", "ana@example.org", "senha-ficticia", "nome", "nome_invalido", "Informe seu nome"},
+		{"Ana", "email-sem-arroba", "senha-ficticia", "email", "email_invalido", "Informe um e-mail"},
+		{"Ana", "ana@example.org", strings.Repeat("á", 11), "senha", "senha_curta", "Use uma senha de pelo menos 12 caracteres."},
+		{"Ana", "ana@example.org", strings.Repeat("🐶", 257), "senha", "senha_longa", "Use uma senha de até 256 caracteres."},
 	} {
-		form := url.Values{"nome": {tc.nome}, "email": {tc.email}, "senha": {tc.senha}}
-		r := httptest.NewRequest("POST", "https://example.org/cadastro", strings.NewReader(form.Encode()))
-		r.Header.Set("Origin", "https://example.org")
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		w := httptest.NewRecorder()
-		Application(nil, nil).ServeHTTP(w, r)
-		body := w.Body.String()
-		_, signup, _ := strings.Cut(body, `action="/cadastro"`)
-		marker := regexp.MustCompile(`name="` + tc.campo + `"[^>]*aria-invalid="true" aria-describedby="field-error" autofocus>`)
-		if !marker.MatchString(signup) || strings.Count(body, `aria-invalid="true"`) != 1 ||
-			strings.Count(body, `id="field-error" role="alert"`) != 1 {
-			t.Errorf("aviso sem vínculo único com %s no cadastro", tc.campo)
-		}
-		if w.Code != 400 || !strings.Contains(body, tc.aviso) || strings.Contains(body, tc.senha) ||
-			!strings.Contains(body, `value="`+tc.nome+`"`) || !strings.Contains(body, `value="`+tc.email+`"`) {
+		body, _ := json.Marshal(map[string]string{"nome": tc.nome, "email": tc.email, "senha": tc.senha})
+		w := post(Application(nil, nil), "https://example.org", "application/json; charset=utf-8", string(body))
+		p := checkProblem(t, w, 400, tc.codigo, tc.campo)
+		if !strings.Contains(p.Message, tc.aviso) || strings.Contains(w.Body.String(), tc.senha) || strings.Contains(w.Body.String(), tc.email) {
 			t.Errorf("resposta inesperada para %s", tc.aviso)
-		}
-	}
-}
-
-func TestMensagemGeralCadastro(t *testing.T) {
-	h := Application(nil, nil)
-	for i := 0; i < 13; i++ {
-		data := url.Values{"nome": {"Ana <teste>"}, "email": {"ana@example.org"}, "senha": {"curta123"}}
-		r := httptest.NewRequest("POST", "https://example.org/cadastro", strings.NewReader(data.Encode()))
-		r.Header.Set("Origin", "https://example.org")
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if i < 12 {
-			continue
-		}
-		body := w.Body.String()
-		_, signup, _ := strings.Cut(body, `action="/cadastro"`)
-		if w.Code != 429 || !strings.Contains(signup, `role="alert" tabindex="-1" autofocus`) ||
-			!strings.Contains(signup, "Muitas tentativas.") || strings.Contains(body, "curta123") ||
-			!strings.Contains(signup, "Ana &lt;teste&gt;") || !strings.Contains(signup, "ana@example.org") {
-			t.Error("o aviso geral deve permanecer no cadastro com os campos seguros")
 		}
 	}
 }

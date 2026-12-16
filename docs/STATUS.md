@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1 e 3.2 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1 e 3.2 verificadas localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 3.3 verificadas localmente.
 
 ## Concluído
 
@@ -51,7 +51,7 @@ Atualizado em 16/12/2026.
 ## Etapa 3.2 • Feedback visual e validação
 
 - Em 16/12/2026, conforme [D16 e D19](decisoes.md), os [formulários HTML](../internal/web/index.html) passaram a distinguir erro, atenção, sucesso e informação por texto, ícone e cor. O primeiro campo inválido recebe foco, borda e descrição do erro. As falhas gerais aparecem junto à ação. Sem migração de banco.
-- O [servidor](../internal/web/forms.go) restaura campos seguros no formulário correspondente. Senhas e arquivos ficam vazios. Após erro de validação no perfil ou na pesagem, a seção reabre e preserva a chave de reenvio. Veja o [roteiro local](local.md) e o [contrato HTTP](../api/openapi.yaml).
+- Na [versão 3.2](https://github.com/edemuner/diaurio/blob/9e7dfdb/internal/web/forms.go), o servidor restaurava campos seguros no formulário correspondente. Senhas e arquivos ficavam vazios. Após erro de validação no perfil ou na pesagem, a seção reabria e preservava a chave de reenvio. Veja o [roteiro local](local.md) e o [contrato HTTP](../api/openapi.yaml).
 - O [teste no Chrome](../tests/e2e/familia.cjs) passou a 375 × 760 nos temas claro e escuro. Conferiu teclado, foco, descrição acessível e remoção do erro de senha, com o aviso e o botão visíveis. Na resposta HTTP 400 aberta no Chrome em tela virtual, a saída de fala do Orca incluiu o nome do campo e a orientação de tamanho mínimo vigente naquele teste. O menor contraste calculado entre texto e fundo dos quatro tipos de aviso foi de 7,15 para 1.
 - Passaram também os cenários de senha incorreta, fuso inválido, foto inválida, peso zero, pesagem anterior ao nascimento, dois responsáveis, três cães, terceira conta isolada e reenvio concorrente.
 - Passaram `go vet ./...`, `sh deploy/check.sh` com PostgreSQL e detector de corridas, [testes HTTP](../internal/web/app_test.go), leitura do OpenAPI e referências internas, links locais e `git diff --check`. A [execução 49712452725](https://github.com/edemuner/diaurio/actions/runs/49712452725) do GitHub Actions passou no commit `9e7dfdb` com o mesmo script de integração.
@@ -62,8 +62,15 @@ Atualizado em 16/12/2026.
 - O [teste no Chrome](../tests/e2e/familia.cjs) confirmou o rótulo e a descrição acessível do erro com 11 letras acentuadas nos dois temas. Em ambiente descartável, o cadastro aceitou 12 letras acentuadas. O [comando de redefinição](local.md) rejeitou 257 caracteres sem trocar a senha anterior e aceitou 256 emojis, com entrada confirmada.
 - Passaram `go vet ./...`, `go test -race -count=1 ./...` com PostgreSQL, a conferência do OpenAPI e dos links locais e `git diff --check`. O app local exibiu o novo rótulo e respondeu com sucesso em `/healthz`.
 
+## Etapa 3.3 • JavaScript e API JSON
+
+- Em 16/12/2026, conforme [D17 e D21](decisoes.md), o [cliente JavaScript](../internal/web/app.js) passou a enviar os formulários com fetch e a montar os cartões com os dados de [GET /hoje](../internal/web/home.go). O [servidor](../internal/web/app.go) mantém as rotas de escrita e a validação em Go. Os POST devolvem JSON, inclusive nos erros. Fotos usam envio multipart e leitura privada em JPEG.
+- A interface requer JavaScript. O formato anterior de envio com `application/x-www-form-urlencoded` retorna 415. Não houve migração de banco. Veja o [contrato HTTP](../api/openapi.yaml) e o [guia de atualização e diagnóstico](local.md).
+- O [Playwright](../tests/e2e/familia.cjs) conferiu o cadastro a 375 × 760 em tema claro e escuro. Os IDs das respostas 400 e 200 coincidiram com os logs nos dois temas. O erro indicou `senha_curta` e a correção removeu o aviso. A navegação por teclado, o foco e a descrição acessível foram preservados.
+- O teste acompanhou dois responsáveis, três cães com fotos sintéticas e uma terceira conta isolada. Simulou perda de resposta após a gravação do peso e falha de leitura de Hoje após confirmação. O primeiro caso preservou a chave de reenvio e o segundo repetiu apenas a consulta. Os três contextos concluíram os fluxos sem recarregar o documento. A terceira conta cadastrou um cão sem foto na própria família e voltou à entrada quando perdeu a sessão.
+- Os [testes de integração](../migrations/familia_test.go) verificaram aceite concorrente de convite, autoria dos registros, data local, isolamento, uma única pesagem após envios simultâneos e conflito com outra autoria.
+- Passaram `go vet ./...`, os [testes HTTP](../internal/web/app_test.go) e a integração com PostgreSQL e detector de corridas em `sh deploy/check.sh`. O teste de saúde obteve 200, 503 e 200 ao pausar e retomar o banco. Conferimos o OpenAPI, amostras de respostas 200, 400, 401, 403 e 415, os links locais e `git diff --check`.
+
 ## Próxima etapa
 
-**3.3 — JavaScript e JSON.** Migrar os fluxos existentes para a API JSON conforme [D17](decisoes.md) e o [plano](plano.md), reaproveitando os avisos da etapa 3.2. Os formulários atuais ainda recarregam a página.
-
-Depois, etapa 4. Registrar uma refeição para três cães e um passeio individual. Conferir autoria no segundo celular, alerta de repetição e reenvio sem duplicação. O registro indica o que alguém informou no sistema e não comprova a realização física do cuidado.
+**4 — Rotina e histórico.** Registrar uma refeição para três cães e um passeio individual. Conferir autoria no segundo celular, alerta de repetição e reenvio sem duplicação. O registro indica o que alguém informou no sistema e não comprova a realização física do cuidado.

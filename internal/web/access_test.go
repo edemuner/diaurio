@@ -17,10 +17,10 @@ func TestAccessLog(t *testing.T) {
 		method, path, body, pattern, field, reason string
 		status                                     int
 	}{
-		{"POST", "/cadastro", "nome=", "POST /cadastro", "nome", "nome_invalido", 400},
-		{"POST", "/cadastro", "nome=privado&email=privado", "POST /cadastro", "email", "email_invalido", 400},
-		{"POST", "/cadastro", "nome=privado&email=privado@example.org&senha=privado", "POST /cadastro", "senha", "senha_curta", 400},
-		{"POST", "/cadastro", "nome=privado&email=privado@example.org&senha=" + strings.Repeat("privado", 40), "POST /cadastro", "senha", "senha_longa", 400},
+		{"POST", "/cadastro", `{"nome":""}`, "POST /cadastro", "nome", "nome_invalido", 400},
+		{"POST", "/cadastro", `{"nome":"privado","email":"privado"}`, "POST /cadastro", "email", "email_invalido", 400},
+		{"POST", "/cadastro", `{"nome":"privado","email":"privado@example.org","senha":"privado"}`, "POST /cadastro", "senha", "senha_curta", 400},
+		{"POST", "/cadastro", `{"nome":"privado","email":"privado@example.org","senha":"` + strings.Repeat("privado", 40) + `"}`, "POST /cadastro", "senha", "senha_longa", 400},
 		{"GET", "/caes/privado/foto", "", "GET /caes/{id}/foto", "", "", 401},
 		{"GET", "/privado", "", "", "", "", 404},
 		{"GET", "/", "", "GET /{$}", "", "", 200},
@@ -28,7 +28,7 @@ func TestAccessLog(t *testing.T) {
 		logs.Reset()
 		r := httptest.NewRequest(tc.method, "https://example.org"+tc.path+"?token=privado", strings.NewReader(tc.body))
 		r.Header.Set("Origin", "https://example.org")
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Cookie", "teste=privado")
 		r.Header.Set("X-Request-ID", "privado")
 		w := httptest.NewRecorder()

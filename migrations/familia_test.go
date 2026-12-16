@@ -1,15 +1,16 @@
 package migrations_test
 
 import (
+	"bytes"
 	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -33,14 +34,19 @@ func TestFamilias(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := web.Application(db, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	request := func(cookie *http.Cookie, path string, data url.Values) *httptest.ResponseRecorder {
+	type fields = map[string]string
+	request := func(cookie *http.Cookie, path string, data fields) *httptest.ResponseRecorder {
 		method := "POST"
-		if path == "/" {
+		var body io.Reader
+		if path == "/hoje" {
 			method = "GET"
+		} else {
+			content, _ := json.Marshal(data)
+			body = bytes.NewReader(content)
 		}
-		r := httptest.NewRequest(method, "https://example.org"+path, strings.NewReader(data.Encode()))
+		r := httptest.NewRequest(method, "https://example.org"+path, body)
 		r.Header.Set("Origin", "https://example.org")
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Content-Type", "application/json")
 		if cookie != nil {
 			r.AddCookie(cookie)
 		}
@@ -50,18 +56,19 @@ func TestFamilias(t *testing.T) {
 	}
 	check := func(w *httptest.ResponseRecorder, status int) string {
 		t.Helper()
-		if w.Code != status {
+		if w.Code != status || w.Header().Get("Content-Type") != "application/json" || !json.Valid(w.Body.Bytes()) {
 			t.Fatalf("recebido %d, esperado %d", w.Code, status)
 		}
 		return w.Body.String()
 	}
 	password := strings.Repeat("🐶", 256)
-	suffix := rand.Text()
+	suffix := strings.ToLower(rand.Text())
 	account := func(name string) *http.Cookie {
-		data := url.Values{"nome": {name}, "email": {name + suffix + "@example.org"}, "senha": {password}}
+		data := fields{"nome": name, "email": name + suffix + "@example.org", "senha": password}
 		check(request(nil, "/cadastro", data), 200)
+		delete(data, "nome")
 		w := request(nil, "/entrar", data)
-		check(w, 303)
+		check(w, 200)
 		c := w.Result().Cookies()[0]
 		if !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode {
 			t.Fatal("cookie inseguro")
@@ -70,27 +77,37 @@ func TestFamilias(t *testing.T) {
 	}
 	ana, joao, bia := account("Ana"), account("Joao"), account("Bia")
 	create := func(c *http.Cookie, name string) {
-		check(request(c, "/familias", url.Values{"nome": {name}, "fuso": {"America/Sao_Paulo"}}), 303)
+		check(request(c, "/familias", fields{"nome": name, "fuso": "America/Sao_Paulo"}), 200)
 	}
 	create(ana, "Casa Verde")
 	create(bia, "Casa Azul")
-	field := func(body, pattern string) string {
-		match := regexp.MustCompile(pattern).FindStringSubmatch(body)
-		if len(match) != 2 {
-			t.Fatal("campo ausente", pattern)
-		}
-		return match[1]
+	home := func(c *http.Cookie) string { return check(request(c, "/hoje", nil), 200) }
+	var state struct {
+		Autenticado bool
+		Familias    []struct{ ID, Hoje string }
 	}
-	home := func(c *http.Cookie) string { return check(request(c, "/", nil), 200) }
-	group := url.Values{"familia": {field(home(ana), `name="familia" value="([^"]+)"`)}}
-	invite := func() url.Values {
+	if err := json.Unmarshal([]byte(home(ana)), &state); err != nil || !state.Autenticado || len(state.Familias) != 1 {
+		t.Fatal("família ausente")
+	}
+	g := state.Familias[0]
+	var today string
+	err = db.QueryRow("SELECT to_char(now() AT TIME ZONE fuso, 'YYYY-MM-DD') FROM app.familias WHERE id=$1", g.ID).Scan(&today)
+	if err != nil || g.Hoje != today {
+		t.Fatal("data local incorreta")
+	}
+	group := fields{"familia": g.ID}
+	invite := func() fields {
 		body := check(request(ana, "/convidar", group), 200)
-		return url.Values{"convite": {field(body, `id="link" value="([^"]+)"`)}}
+		var token fields
+		if err := json.Unmarshal([]byte(body), &token); err != nil || token["convite"] == "" {
+			t.Fatal("convite ausente")
+		}
+		return token
 	}
 	check(request(nil, "/convidar", group), 401)
 	check(request(bia, "/convidar", group), 404)
 	expired := invite()
-	if _, err := db.Exec("UPDATE app.convites SET expira=now() WHERE familia_id=$1", group.Get("familia")); err != nil {
+	if _, err := db.Exec("UPDATE app.convites SET expira=now() WHERE familia_id=$1", g.ID); err != nil {
 		t.Fatal(err)
 	}
 	check(request(joao, "/aceitar", expired), 404)
@@ -103,7 +120,7 @@ func TestFamilias(t *testing.T) {
 		go func() { results <- request(joao, "/aceitar", token).Code }()
 	}
 	a, b := <-results, <-results
-	if !(a == 303 && b == 404 || a == 404 && b == 303) {
+	if !(a == 200 && b == 404 || a == 404 && b == 200) {
 		t.Fatal(a, b)
 	}
 	check(request(bia, "/aceitar", token), 404)
@@ -117,13 +134,44 @@ func TestFamilias(t *testing.T) {
 	if strings.Contains(home(bia), "Casa Verde") {
 		t.Fatal("vazamento entre famílias")
 	}
-	if _, err := db.Exec("UPDATE app.membros SET ativo=false WHERE familia_id=$1 AND NOT administrador", group.Get("familia")); err != nil {
+	// O autor vem da sessão. Reenviar a pesagem simultaneamente não duplica o registro.
+	key := func() string {
+		b := make([]byte, 16)
+		rand.Read(b)
+		return hex.EncodeToString(b)
+	}
+	dogKey, weightKey := key(), key()
+	profile := fields{"familia": g.ID, "chave": dogKey, "nome": "Mel"}
+	check(request(bia, "/caes", profile), 404)
+	check(request(ana, "/caes", profile), 200)
+	check(request(ana, "/caes", profile), 200)
+	var id string
+	if err := db.QueryRow("SELECT id FROM app.caes WHERE familia_id=$1 AND autor=(SELECT id FROM app.usuarios WHERE nome='Ana' AND email=$2)", g.ID, "ana"+suffix+"@example.org").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	weight := fields{"cao": id, "data": today, "peso": "8,125", "chave": weightKey}
+	check(request(bia, "/pesagens", weight), 404)
+	for range 2 {
+		go func() { results <- request(joao, "/pesagens", weight).Code }()
+	}
+	if a, b := <-results, <-results; a != 200 || b != 200 {
+		t.Fatal(a, b)
+	}
+	check(request(ana, "/pesagens", weight), 409)
+	var count int
+	if err := db.QueryRow("SELECT count(*) FROM app.pesagens p JOIN app.usuarios u ON u.id=p.autor WHERE p.cao_id=$1 AND u.email=$2 AND dia=$3 AND gramas=8125", id, "joao"+suffix+"@example.org", today).Scan(&count); err != nil || count != 1 {
+		t.Fatal("autoria, data ou quantidade de pesagens incorreta", err)
+	}
+	if !strings.Contains(home(ana), "8,125") || strings.Contains(home(bia), id) {
+		t.Fatal("visibilidade incorreta da pesagem")
+	}
+	if _, err := db.Exec("UPDATE app.membros SET ativo=false WHERE familia_id=$1 AND NOT administrador", g.ID); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(home(joao), "Casa Verde") {
 		t.Fatal("acesso inativo")
 	}
-	check(request(joao, "/sair", nil), 303)
+	check(request(joao, "/sair", fields{}), 200)
 	check(request(joao, "/convidar", group), 401)
 	s := familia.Service{DB: db}
 	if err := s.Reset(ctx, "ana"+suffix+"@example.org", strings.Repeat("á", 11)); err != familia.ShortPassword {

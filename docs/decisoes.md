@@ -24,13 +24,15 @@ D15. Em 15/12/2026, o solicitante priorizou a observabilidade básica para teste
 
 D16. Em 15/12/2026, o solicitante aprovou a etapa 3.2 do [plano](plano.md). O erro do cadastro aparecia distante da interação e sem destaque. Padronizar o retorno visual dos formulários antes da migração, com mensagens junto aos campos, foco e contraste nos dois temas.
 
-D17. Em 15/12/2026, o solicitante aprovou a etapa 3.3 e substituiu a escolha de HTMX em D02 por JavaScript e API JSON. Fazer a migração antes de ampliar os fluxos reduz o volume de telas a adaptar. Respostas estruturadas facilitam a inspeção e o reaproveitamento da API. Em troca, o cliente assume a atualização da interface e o tratamento de falhas de rede. A alternativa de manter os dois formatos para cada formulário exigiria testar e manter ambos. Permanecem Go, o monólito, a validação no servidor e o HTML inicial. Implementação pendente.
+D17. Em 15/12/2026, o solicitante aprovou a etapa 3.3 e substituiu a escolha de HTMX em D02 por JavaScript e API JSON. Fazer a migração antes de ampliar os fluxos reduz o volume de telas a adaptar. Respostas estruturadas facilitam a inspeção e o reaproveitamento da API. Em troca, o cliente assume a atualização da interface e o tratamento de falhas de rede. A alternativa de manter os dois formatos para cada formulário exigiria testar e manter ambos. Permanecem Go, o monólito, a validação no servidor e o HTML inicial. Início registrado em D21.
 
 D18. Em 15/12/2026, o solicitante pediu a implementação da etapa 3.1 conforme D15, sem ressalvas adicionais. As etapas 3.2 e 3.3 ficam para entregas posteriores.
 
 D19. Em 15/12/2026, o solicitante pediu a implementação da etapa 3.2 conforme D16, sem ressalvas adicionais. A entrega cobre os formulários atuais em HTML. A migração para a API JSON permanece na etapa 3.3.
 
 D20. Em 16/12/2026, o solicitante pediu que o tamanho da senha fosse informado em caracteres. No cadastro e na redefinição, a faixa de 12 a 256 passa a contar pontos de código Unicode. Alterar apenas o texto manteria a divergência para letras acentuadas e emojis. A regra substitui a contagem em bytes para senhas novas. O login continua aceitando senhas anteriores e D04 permanece em vigor.
+
+D21. Em 16/12/2026, o solicitante pediu o início da etapa 3.3 conforme D17, sem ressalvas adicionais. O escopo inclui os fluxos de contas, famílias, convites, Hoje, perfis, fotos e pesagens, com os avisos da etapa 3.2 e a correlação de logs da etapa 3.1.
 
 ## Decisões técnicas aprovadas
 

@@ -1,12 +1,12 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.3.2
+  version: 0.3.3
   description: >-
-    Os formulários retornam HTML ou redirecionam para a página inicial.
-    Em caso de validação, a página indica o campo que precisa de correção e
-    preserva os valores editáveis, exceto senhas e arquivos. Falhas de origem
-    ou de leitura da requisição podem retornar texto simples.
+    O navegador envia os POST da mesma origem com Origin e um objeto JSON de campos textuais.
+    Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
+    exceto o HTML inicial, o JavaScript e a leitura de fotos.
+    O cabeçalho X-Request-ID permite localizar cada resposta no log.
 paths:
   /healthz:
     get:
@@ -39,10 +39,35 @@ paths:
                     enum: [unavailable]
   /:
     get:
-      summary: Exibe entrada ou Hoje com cães, famílias e responsáveis ativos da conta
+      summary: Fornece a página inicial sem dados de sessão
+      responses:
+        '200':
+          description: HTML inicial
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            text/html:
+              schema: {type: string}
+  /app.js:
+    get:
+      summary: Fornece o cliente JavaScript
+      responses:
+        '200':
+          description: Módulo da interface
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            text/javascript:
+              schema: {type: string}
+  /hoje:
+    get:
+      summary: Consulta a sessão, as famílias ativas e os cartões dos cães
       security: [{}, {sessao: []}]
       responses:
-        '200': {description: Página HTML, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
+        '200':
+          description: Sem sessão válida, autenticado é falso e familias fica vazia.
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Hoje'}
         '503': {$ref: '#/components/responses/Falha'}
   /cadastro:
     post:
@@ -50,7 +75,7 @@ paths:
       requestBody:
         required: true
         content:
-          application/x-www-form-urlencoded:
+          application/json:
             schema:
               type: object
               required: [nome, email, senha]
@@ -59,17 +84,20 @@ paths:
                 email: {type: string, format: email}
                 senha: {type: string, format: password, minLength: 12, maxLength: 256, description: De 12 a 256 caracteres}
       responses:
-        '200': {description: Conta criada, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
-        '409': {description: Conta duplicada, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
-        '429': {description: Limite de tentativas, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
-        default: {$ref: '#/components/responses/Erro'}
+        '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '409': {$ref: '#/components/responses/Conflito'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '429': {$ref: '#/components/responses/Limite'}
+        '503': {$ref: '#/components/responses/Falha'}
   /entrar:
     post:
       summary: Inicia sessão por cookie Secure HttpOnly SameSite=Lax
       requestBody:
         required: true
         content:
-          application/x-www-form-urlencoded:
+          application/json:
             schema:
               type: object
               required: [email, senha]
@@ -77,16 +105,29 @@ paths:
                 email: {type: string, format: email}
                 senha: {type: string, format: password}
       responses:
-        '303': {$ref: '#/components/responses/Inicio'}
-        '429': {description: Limite de tentativas, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
-        default: {$ref: '#/components/responses/Erro'}
+        '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '429': {$ref: '#/components/responses/Limite'}
+        '503': {$ref: '#/components/responses/Falha'}
   /sair:
     post:
       summary: Revoga a sessão atual
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, example: {}}
       security: [{sessao: []}]
       responses:
-        '303': {$ref: '#/components/responses/Inicio'}
-        default: {$ref: '#/components/responses/Erro'}
+        '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
   /familias:
     post:
       summary: Cria família com o usuário como administrador
@@ -94,7 +135,7 @@ paths:
       requestBody:
         required: true
         content:
-          application/x-www-form-urlencoded:
+          application/json:
             schema:
               type: object
               required: [nome, fuso]
@@ -102,8 +143,12 @@ paths:
                 nome: {type: string}
                 fuso: {type: string, example: America/Sao_Paulo}
       responses:
-        '303': {$ref: '#/components/responses/Inicio'}
-        default: {$ref: '#/components/responses/Erro'}
+        '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
   /convidar:
     post:
       summary: Gera convite de uso único como administrador ativo
@@ -111,31 +156,64 @@ paths:
       requestBody:
         required: true
         content:
-          application/x-www-form-urlencoded:
+          application/json:
             schema:
               type: object
               required: [familia]
               properties:
                 familia: {type: string, format: uuid}
       responses:
-        '200': {description: Página com link válido por 24 horas, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
-        default: {$ref: '#/components/responses/Erro'}
+        '200':
+          description: Código privado de uso único válido por 24 horas
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [convite]
+                properties:
+                  convite: {type: string}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
   /conferir:
     post:
       summary: Exibe nome do grupo antes do aceite
       security: [{sessao: []}]
       requestBody: {$ref: '#/components/requestBodies/Convite'}
       responses:
-        '200': {description: Página de confirmação, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
-        default: {$ref: '#/components/responses/Erro'}
+        '200':
+          description: Nome da família antes da confirmação
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nome]
+                properties:
+                  nome: {type: string}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
   /aceitar:
     post:
       summary: Consome convite e inclui responsável
       security: [{sessao: []}]
       requestBody: {$ref: '#/components/requestBodies/Convite'}
       responses:
-        '303': {$ref: '#/components/responses/Inicio'}
-        default: {$ref: '#/components/responses/Erro'}
+        '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
   /caes:
     post:
       summary: Cadastra um cão na família ativa
@@ -143,28 +221,25 @@ paths:
       requestBody:
         required: true
         content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Perfil'}
           multipart/form-data:
             schema:
-              type: object
-              required: [familia, chave, nome]
-              properties:
-                familia: {type: string, format: uuid}
-                chave: {type: string, pattern: '^[a-f0-9]{32}$'}
-                nome: {type: string}
-                foto: {type: string, format: binary, description: JPEG ou PNG até 5 MiB e 16 MP}
-                nascimento: {type: string, format: date}
-                raca: {type: string}
-                sexo: {type: string, enum: ['', Macho, Fêmea]}
-                castrado: {type: string, enum: ['', Sim, Não]}
-                alergias: {type: string}
-                condicoes: {type: string}
-                restricoes: {type: string}
-                notas: {type: string}
+              allOf:
+                - {$ref: '#/components/schemas/Perfil'}
+                - type: object
+                  properties:
+                    foto: {type: string, format: binary, description: JPEG ou PNG até 5 MiB e 16 MP}
       responses:
-        '303': {$ref: '#/components/responses/Inicio'}
-        '409': {description: Chave reutilizada com dados diferentes, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
-        '429': {description: Processamento de fotos ocupado, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
-        default: {$ref: '#/components/responses/Erro'}
+        '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '409': {$ref: '#/components/responses/Conflito'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '429': {$ref: '#/components/responses/Limite'}
+        '503': {$ref: '#/components/responses/Falha'}
   /caes/{id}/foto:
     get:
       summary: Obtém a foto privada de um cão
@@ -181,7 +256,9 @@ paths:
           content:
             image/jpeg:
               schema: {type: string, format: binary}
-        default: {$ref: '#/components/responses/Erro'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '503': {$ref: '#/components/responses/Falha'}
   /pesagens:
     post:
       summary: Adiciona pesagem na data local informada
@@ -189,19 +266,24 @@ paths:
       requestBody:
         required: true
         content:
-          application/x-www-form-urlencoded:
+          application/json:
             schema:
               type: object
               required: [cao, chave, data, peso]
               properties:
                 cao: {type: string, format: uuid}
-                chave: {type: string, pattern: '^[a-f0-9]{32}$'}
+                chave: {type: string, pattern: '^[a-f0-9]{32}$', description: Reutilize a mesma chave ao reenviar os mesmos dados}
                 data: {type: string, format: date}
-                peso: {type: string, description: De 0,001 a 999,999 kg com ponto ou vírgula}
+                peso: {type: string, description: 'De 0,001 a 999,999 kg com ponto ou vírgula'}
       responses:
-        '303': {$ref: '#/components/responses/Inicio'}
-        '409': {description: Chave reutilizada com dados diferentes, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
-        default: {$ref: '#/components/responses/Erro'}
+        '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '409': {$ref: '#/components/responses/Conflito'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
 components:
   headers:
     RequestID:
@@ -217,19 +299,131 @@ components:
     Convite:
       required: true
       content:
-        application/x-www-form-urlencoded:
+        application/json:
           schema:
             type: object
             required: [convite]
             properties:
               convite: {type: string, description: Código privado do fragmento do link}
   responses:
-    Inicio:
+    Sucesso:
+      description: Operação concluída
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
-      description: Redirecionamento para /
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok]
+            properties:
+              ok: {type: boolean, enum: [true]}
+    Dados:
+      description: Corpo inválido ou falha de validação. O campo field identifica o controle quando aplicável.
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+    Autenticacao:
+      description: Credenciais ou sessão inválidas
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+    Origem:
+      description: Origem ausente ou recusada
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+    Indisponivel:
+      description: Grupo, convite, cão ou foto indisponível para a conta
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+    Conflito:
+      description: Cadastro em conflito ou chave de reenvio usada com outros dados ou autoria
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+    Formato:
+      description: Tipo de conteúdo ausente ou incompatível com a operação
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+    Limite:
+      description: Limite de tentativas ou processamento ocupado
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
     Falha:
-      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       description: Serviço indisponível
-    Erro:
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
-      description: Dados inválidos (400), autenticação inválida (401), origem recusada (403), grupo ou convite indisponível (404) ou falha interna (503)
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+  schemas:
+    Erro:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string, example: senha_curta}
+        field: {type: string, example: senha}
+        message: {type: string, example: Use uma senha de pelo menos 12 caracteres.}
+    Hoje:
+      type: object
+      required: [autenticado, familias]
+      properties:
+        autenticado: {type: boolean}
+        familias:
+          type: array
+          items: {$ref: '#/components/schemas/Familia'}
+    Familia:
+      type: object
+      required: [id, nome, fuso, hoje, administrador, responsaveis, caes]
+      properties:
+        id: {type: string, format: uuid}
+        nome: {type: string}
+        fuso: {type: string, example: America/Sao_Paulo}
+        hoje: {type: string, format: date, description: Dia local da família}
+        administrador: {type: boolean}
+        responsaveis: {type: array, items: {type: string}}
+        caes:
+          type: array
+          items: {$ref: '#/components/schemas/Cao'}
+    Cao:
+      type: object
+      description: Cartão de Hoje. Campos de texto sem informação ficam vazios.
+      required: [id, nome, foto, nascimento, idade, peso, data, raca, sexo, castrado, alergias, condicoes, restricoes, notas]
+      properties:
+        id: {type: string, format: uuid}
+        nome: {type: string}
+        foto: {type: boolean, description: Indica se há foto privada}
+        nascimento: {type: string, example: 01/01/2020}
+        idade: {type: string, example: 6 anos}
+        peso: {type: string, description: Último peso em kg, example: '9,125'}
+        data: {type: string, description: Data da última pesagem, example: 16/12/2026}
+        raca: {type: string}
+        sexo: {type: string}
+        castrado: {type: string}
+        alergias: {type: string}
+        condicoes: {type: string}
+        restricoes: {type: string}
+        notas: {type: string}
+    Perfil:
+      type: object
+      required: [familia, chave, nome]
+      properties:
+        familia: {type: string, format: uuid}
+        chave: {type: string, pattern: '^[a-f0-9]{32}$', description: Reutilize a mesma chave ao reenviar os mesmos dados}
+        nome: {type: string}
+        nascimento: {type: string, description: Data AAAA-MM-DD ou texto vazio}
+        raca: {type: string}
+        sexo: {type: string, enum: ['', Macho, Fêmea]}
+        castrado: {type: string, enum: ['', Sim, Não]}
+        alergias: {type: string}
+        condicoes: {type: string}
+        restricoes: {type: string}
+        notas: {type: string}
