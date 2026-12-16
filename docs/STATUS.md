@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2 e 3.3 verificadas localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 4 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3 e 4 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
 
 ## Concluído
 
@@ -79,6 +79,7 @@ Atualizado em 16/12/2026.
 - Os [testes com PostgreSQL](../migrations/rotina_test.go) confirmaram o reenvio simultâneo, o conflito ao alterar dados da mesma chave, a disputa entre dois responsáveis, a janela de 30 minutos, a paginação e a recusa de leitura após desativar o membro. Uma falha induzida na segunda inserção desfez a primeira e liberou a chave.
 - Passaram os [testes de validação](../internal/rotina/rotina_test.go), `go vet ./...`, `sh deploy/check.sh` com detector de corridas e saúde 200, 503 e 200, os links locais e `git diff --check`. Conferimos o OpenAPI e respostas 200, 400, 401, 404 e 409. Com uma conta em duas famílias, o mesmo teste exibiu 17/12 em Pacific/Kiritimati e 16/12 em Pacific/Pago_Pago. O servidor recusou um lote misturando cães das duas famílias.
 - O instante é o da gravação no servidor. O registro não comprova a realização física do cuidado. No outro aparelho, toque em **DiÁUrio** para atualizar Hoje ou abra **Histórico**. Sincronização automática e avisos seguem na etapa 7.
+- A [execução 49801021991](https://github.com/edemuner/diaurio/actions/runs/49801021991) do GitHub Actions passou no commit `f0ec5c2` com o mesmo script de integração.
 
 ## Próxima etapa
 
