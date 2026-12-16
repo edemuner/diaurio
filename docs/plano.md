@@ -36,7 +36,7 @@ Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Hist�
 
 ## 3. Organização proposta
 
-Um binário Go serve HTML, fragmentos HTMX e JSON. Os adaptadores HTTP chamam os mesmos serviços de aplicação. Cada domínio mantém suas regras e consultas SQL. A camada de apresentação agrega leituras para Hoje. Agenda cria ocorrências, rotina registra execuções e saúde valida vínculos com tratamentos. Uma transação coordena a conclusão. Sem chamadas HTTP internas.
+A partir da etapa 3.3, um binário Go servirá o HTML inicial, CSS, JavaScript e a API JSON na mesma origem, conforme [D17](decisoes.md). Os adaptadores HTTP chamam os mesmos serviços de aplicação. Cada domínio mantém suas regras e consultas SQL. A camada de apresentação agrega leituras para Hoje. Agenda cria ocorrências, rotina registra execuções e saúde valida vínculos com tratamentos. Uma transação coordena a conclusão. Sem chamadas HTTP internas.
 
     cmd/diaurio/            inicialização e comandos administrativos
     internal/
@@ -49,7 +49,7 @@ Um binário Go serve HTML, fragmentos HTMX e JSON. Os adaptadores HTTP chamam os
       despesas/             lançamentos e rateios
       web/                  rotas, autenticação HTTP e composição de Hoje
       infra/                configuração, conexão e arquivos
-    web/{templates,static}/ componentes, CSS, HTMX e PWA
+    web/{templates,static}/ componentes, CSS, JavaScript e PWA
     migrations/             evolução versionada do PostgreSQL
     api/                    contrato OpenAPI
     tests/e2e/              cenários em dois navegadores
@@ -93,12 +93,44 @@ Cada linha deve resultar em uma demonstração reproduzível.
 | 1. Fundação | Compose sobe em ambiente limpo, migra banco vazio, verifica saúde e roda testes. Guia local, logs estruturados e contrato HTTP inicial disponíveis |
 | 2. Contas e família | Duas contas compartilham um grupo. Convite expirado ou reutilizado falha. Terceira conta de outra família não acessa os dados |
 | 3. Cães e Hoje | Cadastrar três perfis com fotos e pesagens. Ver cartões, idade e estado vazio em tela pequena nos dois temas |
+| 3.1. Observabilidade básica para testes locais | Provocar um 400 no cadastro, identificar o motivo no log pelo ID da resposta, corrigir o campo e confirmar o 200 |
+| 3.2. Feedback visual e validação | Identificar e corrigir o erro junto ao campo em tela pequena, com foco e destaque nos dois temas |
+| 3.3. Migração para JavaScript e JSON | Completar os fluxos existentes pelo cliente JS e inspecionar respostas JSON de sucesso e erro sem recarregar a página |
 | 4. Rotina e histórico | Registrar refeição para três cães e passeio para um. Conferir autoria no segundo celular, alerta de repetição e reenvio sem duplicação |
 | 5. Agenda | Criar tarefa recorrente, atribuir, adiar e concluir. Reiniciar servidor sem duplicar ocorrências. Conferir virada do dia |
 | 6. Medicamentos | Criar tratamento com término. Dois celulares disputam a mesma dose. Apenas um assume e apenas uma administração aparece no histórico |
 | 7. PWA e avisos | Instalar nos aparelhos da família, testar offline, reconexão, lembrete antecipado e aviso de conclusão. Recusar push e continuar vendo pendências |
 | 8. Despesas | Registrar compra compartilhada, verificar rateio de centavos e total mensal na virada do mês |
 | 9. Piloto familiar | Restaurar backup em instalação limpa, comparar exportação, testar acessibilidade e reproduzir um dia completo com duas contas e três cães |
+
+### Etapa 3.1 • Próximo passo
+
+Conforme [D15](decisoes.md), usar o slog existente para registrar método, padrão da rota, status, duração em milissegundos e ID da requisição. Devolver o mesmo ID em `X-Request-ID`. Para erros de validação do cadastro, incluir campo e código estável do motivo, como `senha_curta`. Omitir valores enviados, parâmetros da URL, cookies, tokens e dados pessoais.
+
+Para validar, acompanhar `docker compose -f deploy/compose.yaml logs -f app` em ambiente descartável. Enviar uma senha curta com dados fictícios, conferir a mensagem na tela e localizar o evento pelo ID na aba Rede. Repetir com senha válida e conferir o sucesso com outro ID. Testar que os logs não contêm os dados enviados.
+
+### Etapa 3.2 • Feedback visual e validação
+
+Conforme [D16](decisoes.md), definir componentes visuais reutilizáveis na etapa 3.3. Distinguir erro, atenção, sucesso e informação por texto, ícone e cores com contraste adequado. Associar a mensagem ao campo inválido, destacar a borda e focar o primeiro erro. Exibir falhas gerais perto da ação. Preservar entradas seguras sem devolver senhas.
+
+Validar o cadastro a 375 × 760 nos temas claro e escuro. Conferir navegação por teclado, leitura do aviso por tecnologia assistiva e ausência de mensagem antiga após a correção.
+
+### Etapa 3.3 • JavaScript e API JSON
+
+Conforme [D17](decisoes.md), migrar cadastro, entrada, saída, famílias, convites, Hoje, perfis, fotos e pesagens. Aplicar o mesmo padrão aos fluxos futuros.
+
+1. Documentar no [OpenAPI](../api/openapi.yaml) as operações, os códigos HTTP e os esquemas de sucesso e erro. Reaproveitar o código de motivo da etapa 3.1. Exemplo de resposta HTTP 400 ao cadastro com senha curta (formato proposto, com ID no cabeçalho `X-Request-ID`).
+
+   ```json
+   {"code":"senha_curta","field":"senha","message":"A senha deve ter pelo menos 12 bytes."}
+   ```
+
+2. Usar JavaScript com `fetch` para enviar e receber dados em JSON. Manter `multipart/form-data` para envio de fotos e a resposta binária para leitura autorizada. O cliente apresenta as mensagens da etapa 3.2, trata falhas de rede e atualiza os dados exibidos sem recarregar a página.
+3. Preservar as regras no Go, a proteção de origem, os cookies de sessão, os links de convite, o isolamento por família e as chaves de reenvio. Atualizar os testes HTTP, o Playwright e o guia local junto com a migração.
+
+Para aceitar, conferir no navegador o 400 do cadastro e o sucesso após correção. Cruzar cada resposta com seu log. Testar dois responsáveis e três cães, uma terceira conta isolada, autorização das fotos, autoria, data local, aceite concorrente de convite e reenvio de pesagem sem duplicação.
+
+### Verificações gerais
 
 **Testes contínuos.** Usar testes de tabela em Go com relógio controlado para idade, recorrência, fuso, dose e rateio. Rodar integração com PostgreSQL real, duas conexões concorrentes, migrações e falha induzida no meio do lote. Testar rotas com httptest e fluxos com Playwright em dois contextos. Executar go test -race e testes de integração na integração contínua. Validar push e instalação em celulares reais antes do piloto.
 

@@ -20,11 +20,19 @@ D13. Em 15/12/2026, o solicitante pediu o início da etapa 3, Cães e Hoje, sem 
 
 D14. Em 15/12/2026, o solicitante definiu commit e push ao fim de cada fase para evitar que entregas prontas fiquem apenas no repositório local aguardando um pedido de publicação. A regra complementa D11 e mantém as restrições de D08. Veja [AGENTS.md](../AGENTS.md).
 
+D15. Em 15/12/2026, o solicitante priorizou a observabilidade básica para testes locais antes da etapa 4. O cadastro retornou 400 sem registrar qual validação falhou. Usaremos os logs JSON existentes e o Docker Compose, sem infraestrutura adicional. A preferência por uma mensagem curta fica registrada. Na ocasião, o formato da resposta ficou em aberto. D17 registra a escolha posterior.
+
+D16. Em 15/12/2026, o solicitante aprovou a etapa 3.2 do [plano](plano.md). O erro do cadastro aparecia distante da interação e sem destaque. Padronizar o retorno visual dos formulários antes da migração, com mensagens junto aos campos, foco e contraste nos dois temas.
+
+D17. Em 15/12/2026, o solicitante aprovou a etapa 3.3 e substituiu a escolha de HTMX em D02 por JavaScript e API JSON. Fazer a migração antes de ampliar os fluxos reduz o volume de telas a adaptar. Respostas estruturadas facilitam a inspeção e o reaproveitamento da API. Em troca, o cliente assume a atualização da interface e o tratamento de falhas de rede. A alternativa de manter os dois formatos para cada formulário exigiria testar e manter ambos. Permanecem Go, o monólito, a validação no servidor e o HTML inicial. Implementação pendente.
+
+D18. Em 15/12/2026, o solicitante pediu a implementação da etapa 3.1 conforme D15, sem ressalvas adicionais. As etapas 3.2 e 3.3 ficam para entregas posteriores.
+
 ## Decisões técnicas aprovadas
 
 | ID | Escolha | Motivo e consequência |
 |---|---|---|
-| D02 | Go net/http, html/template, HTMX, CSS e JavaScript pontual | Renderizar páginas e fragmentos no servidor reaproveita validação e reduz ferramentas de build. React ou Vue facilitariam edição local complexa e interação offline, mas acrescentariam estado e sincronização no cliente. Reavaliar se edição offline virar prioridade. |
+| D02 (substituída em parte por D17) | Go net/http, html/template, HTMX, CSS e JavaScript pontual | Renderizar páginas e fragmentos no servidor reaproveita validação e reduz ferramentas de build. React ou Vue facilitariam edição local complexa e interação offline, mas acrescentariam estado e sincronização no cliente. Reavaliar se edição offline virar prioridade. |
 | D03 | PostgreSQL, pgx, SQL explícito e migrações com Goose | Restrições e transações coordenam os dois celulares. Exige operar e copiar um banco separado. Consultas por domínio dispensam ORM genérico. |
 | D04 | Sessões opacas revogáveis, senha com Argon2id e convites por link | Simplifica revogação e dispensa provedor de identidade e envio de e-mail no MVP. Compartilhar o link por canal privado. Recuperação inicial por comando administrativo documentado. |
 | D05 | Escrita online, SSE para avisar mudanças e atualização periódica de reserva | Evita enfileirar doses sobre histórico desatualizado. Ao perder conexão, sinalizar indisponibilidade e exigir reconexão. Push é complementar. |
