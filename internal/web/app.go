@@ -44,13 +44,13 @@ type application struct {
 func Application(db *sql.DB, log *slog.Logger) http.Handler {
 	a := &application{dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
 	mux := http.NewServeMux()
-	mux.Handle("/healthz", Handler(db.PingContext, log))
+	mux.HandleFunc("GET /healthz", health(db.PingContext))
 	mux.HandleFunc("GET /{$}", a.handle)
 	mux.HandleFunc("GET /caes/{id}/foto", a.handle)
 	for _, path := range []string{"caes", "pesagens", "cadastro", "entrar", "sair", "familias", "convidar", "conferir", "aceitar"} {
 		mux.HandleFunc("POST /"+path, a.handle)
 	}
-	return http.NewCrossOriginProtection().Handler(mux)
+	return accessLog(log, http.NewCrossOriginProtection().Handler(mux))
 }
 
 func (a *application) limited(remote string) bool {
@@ -101,7 +101,18 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/", 303)
 			return
 		}
-	case familia.InvalidName, familia.InvalidEmail, familia.InvalidPassword:
+	case familia.InvalidName, familia.InvalidEmail, familia.ShortPassword, familia.LongPassword:
+		res := w.(*response)
+		switch err {
+		case familia.InvalidName:
+			res.field, res.reason = "nome", "nome_invalido"
+		case familia.InvalidEmail:
+			res.field, res.reason = "email", "email_invalido"
+		case familia.ShortPassword:
+			res.field, res.reason = "senha", "senha_curta"
+		case familia.LongPassword:
+			res.field, res.reason = "senha", "senha_longa"
+		}
 		v.SignupName, v.SignupEmail = r.PostForm.Get("nome"), r.PostForm.Get("email")
 		status = 400
 	case familia.Invalid, caes.Invalid:
@@ -115,7 +126,7 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 	case familia.Busy:
 		status = 429
 	default:
-		a.log.Error("falha ao processar solicitação", "rota", r.Pattern)
+		a.log.With("request_id", w.Header().Get("X-Request-ID")).Error("falha ao processar solicitação", "rota", r.Pattern)
 		http.Error(w, "Serviço indisponível.", 503)
 		return
 	}
@@ -125,7 +136,7 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if page.Execute(w, v) != nil {
-		a.log.Error("falha ao exibir página")
+		a.log.With("request_id", w.Header().Get("X-Request-ID")).Error("falha ao exibir página")
 	}
 }
 
@@ -185,7 +196,7 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, v *view) error
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if _, err = io.Copy(w, file); err != nil {
-			a.log.Error("falha ao enviar foto")
+			a.log.With("request_id", w.Header().Get("X-Request-ID")).Error("falha ao enviar foto")
 		}
 		return nil
 	}

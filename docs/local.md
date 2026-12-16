@@ -75,3 +75,21 @@ Ao subir a nova imagem, a migração 003 cria os perfis e pesagens. O Compose mo
 Entre em uma família e abra **Cadastrar cão**. Só o nome é obrigatório. Fotos JPEG ou PNG de até 5 MiB e 16 megapixels são convertidas para JPEG sem metadados. Em **Ver perfil**, confira as informações compartilhadas. Em **Registrar peso**, informe kg com até três casas decimais e uma data entre o nascimento, se conhecido, e hoje no fuso da família. O cartão mostra a medição de data mais recente. Na mesma data prevalece a última inserção. Atualize a página no segundo aparelho para conferir.
 
 O teste no navegador acima também cadastra três cães com imagens sintéticas, registra pesagens e verifica os cartões nos temas claro e escuro. A preferência acompanha o sistema.
+
+## Investigar uma requisição
+
+Com o app em execução, acompanhe os eventos JSON na raiz do projeto.
+
+```sh
+docker compose -f deploy/compose.yaml logs -f app
+```
+
+Em ambiente descartável, abra a aba Rede do navegador e cadastre uma conta fictícia com nome e e-mail válidos e uma senha de 8 bytes. Confira a orientação na tela. Selecione o POST /cadastro com status 400 e copie o cabeçalho de resposta `X-Request-ID`. Para filtrar o histórico, substitua ID_COPIADO pelo valor recebido.
+
+```sh
+docker compose -f deploy/compose.yaml logs app | grep -F '"request_id":"ID_COPIADO"'
+```
+
+Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis são `senha_longa`, `nome_invalido` e `email_invalido`. Repita com senha de 12 a 256 bytes. A criação retorna 200 com outro ID e sem campo ou motivo.
+
+O servidor gera o ID a cada requisição. A rota usa o padrão registrado e fica vazia quando nenhuma rota foi selecionada. Os eventos de acesso omitem valores do formulário, parâmetros da URL, cookies e tokens.

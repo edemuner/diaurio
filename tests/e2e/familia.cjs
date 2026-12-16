@@ -13,6 +13,27 @@ async function account(browser, name, link = base) {
   for (const path of ['/cadastro', '/entrar']) {
     const form = page.locator('form[action="' + path + '"]')
     await form.locator('[name=email]').fill(email)
+    if (path === '/cadastro' && name === 'Ana') {
+      const submit = async senha => {
+        await form.locator('[name=senha]').fill(senha)
+        const [response] = await Promise.all([
+          page.waitForResponse(base + path),
+          form.locator('button').click()
+        ])
+        const id = response.headers()['x-request-id']
+        assert.ok(id)
+        console.log(response.status(), id)
+        return { status: response.status(), id }
+      }
+      const invalid = await submit('curta123')
+      assert.equal(invalid.status, 400)
+      await page.getByText('Use uma senha de pelo menos 12 bytes.').waitFor()
+      const valid = await submit(password)
+      assert.equal(valid.status, 200)
+      assert.notEqual(valid.id, invalid.id)
+      await page.getByText('Conta criada. Entre com seu e-mail e senha.').waitFor()
+      continue
+    }
     await form.locator('[name=senha]').fill(password)
     await form.locator('button').click()
   }

@@ -6,10 +6,17 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+func testHealth(ping func(context.Context) error, log *slog.Logger) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", health(ping))
+	return accessLog(log, mux)
+}
 
 func TestHealth(t *testing.T) {
 	for _, tc := range []struct {
@@ -21,7 +28,7 @@ func TestHealth(t *testing.T) {
 		{503, `{"status":"unavailable"}`, errors.New("segredo")},
 	} {
 		var logs bytes.Buffer
-		h := Handler(func(ctx context.Context) error {
+		h := testHealth(func(ctx context.Context) error {
 			if _, ok := ctx.Deadline(); !ok {
 				t.Error("consulta sem prazo")
 			}
@@ -40,7 +47,7 @@ func TestHealth(t *testing.T) {
 
 func TestMethod(t *testing.T) {
 	w := httptest.NewRecorder()
-	Handler(nil, nil).ServeHTTP(w, httptest.NewRequest("POST", "/healthz", nil))
+	testHealth(nil, nil).ServeHTTP(w, httptest.NewRequest("POST", "/healthz", nil))
 	if w.Code != 405 {
 		t.Errorf("status %d", w.Code)
 	}

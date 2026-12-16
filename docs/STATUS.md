@@ -2,7 +2,7 @@
 
 Atualizado em 15/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapa 1 verificada localmente e no GitHub Actions. Etapas 2 e 3 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapa 1 verificada localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
 
 ## Concluído
 
@@ -42,14 +42,19 @@ Atualizado em 15/12/2026.
 
 - O cadastro identifica nome, e-mail ou senha inválidos e preserva nome e e-mail sem devolver a senha. Passaram os testes Go com detector de corridas e PostgreSQL descartável. No app local, uma senha curta retornou HTTP 400 com orientação específica e a rota de saúde respondeu OK.
 
+## Etapa 3.1 • Observabilidade básica
+
+- Em 15/12/2026, conforme [D18](decisoes.md), implementamos o registro JSON de acesso e o cabeçalho X-Request-ID. Veja o [guia de diagnóstico](local.md) e o [contrato HTTP](../api/openapi.yaml). Sem migração de banco.
+- No [Chrome](../tests/e2e/familia.cjs) com Compose descartável, os IDs das respostas coincidiram com os logs do cadastro. O 400 indicou senha curta (`senha_curta`) e o 200 recebeu outro ID após a correção. Passaram também os cenários com dois responsáveis, três cães, outra conta isolada e reenvio concorrente.
+- Passaram go vet, `sh deploy/check.sh` com PostgreSQL e detector de corridas, [testes de privacidade dos logs](../internal/web/access_test.go), leitura do YAML e referências do OpenAPI, links locais e git diff --check. Validação local, sem confirmação do GitHub Actions para esta etapa.
+
 ## Próxima etapa
 
 A sequência aprovada no [plano](plano.md) antes da etapa 4 é a seguinte.
 
-1. **3.1 — Observabilidade básica.** Correlacionar o 400 do cadastro com o motivo da validação nos logs pelo ID da resposta.
-2. **3.2 — Feedback visual.** Destacar mensagens junto aos campos e ações, com foco e contraste nos dois temas.
-3. **3.3 — JavaScript e JSON.** Migrar os fluxos existentes para a API JSON, conforme [D17](decisoes.md). O formulário atual ainda retorna HTML completo.
+1. **3.2 — Feedback visual.** Destacar mensagens junto aos campos e ações, com foco e contraste nos dois temas.
+2. **3.3 — JavaScript e JSON.** Migrar os fluxos existentes para a API JSON, conforme [D17](decisoes.md). O formulário atual ainda retorna HTML completo.
 
-Planejamento revisado em 15/12/2026. Conferidos os fluxos do contrato HTTP, os links locais e o diff da documentação. As três etapas aguardam implementação.
+Planejamento revisado em 15/12/2026. Conferidos os fluxos do contrato HTTP, os links locais e o diff da documentação. As etapas 3.2 e 3.3 aguardam implementação.
 
 Depois, etapa 4. Registrar uma refeição para três cães e um passeio individual. Conferir autoria no segundo celular, alerta de repetição e reenvio sem duplicação. O registro indica o que alguém informou no sistema e não comprova a realização física do cuidado.

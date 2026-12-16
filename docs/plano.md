@@ -103,7 +103,7 @@ Cada linha deve resultar em uma demonstração reproduzível.
 | 8. Despesas | Registrar compra compartilhada, verificar rateio de centavos e total mensal na virada do mês |
 | 9. Piloto familiar | Restaurar backup em instalação limpa, comparar exportação, testar acessibilidade e reproduzir um dia completo com duas contas e três cães |
 
-### Etapa 3.1 • Próximo passo
+### Etapa 3.1 • Observabilidade básica (verificada localmente)
 
 Conforme [D15](decisoes.md), usar o slog existente para registrar método, padrão da rota, status, duração em milissegundos e ID da requisição. Devolver o mesmo ID em `X-Request-ID`. Para erros de validação do cadastro, incluir campo e código estável do motivo, como `senha_curta`. Omitir valores enviados, parâmetros da URL, cookies, tokens e dados pessoais.
 

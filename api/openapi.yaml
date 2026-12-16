@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.3.0
+  version: 0.3.1
 paths:
   /healthz:
     get:
@@ -9,6 +9,7 @@ paths:
       operationId: health
       responses:
         '200':
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
           description: Banco acessível
           content:
             application/json:
@@ -20,6 +21,7 @@ paths:
                     type: string
                     enum: [ok]
         '503':
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
           description: Banco indisponível ou tempo esgotado
           content:
             application/json:
@@ -35,7 +37,7 @@ paths:
       summary: Exibe entrada ou Hoje com cães, famílias e responsáveis ativos da conta
       security: [{}, {sessao: []}]
       responses:
-        '200': {description: Página HTML}
+        '200': {description: Página HTML, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
         '503': {$ref: '#/components/responses/Falha'}
   /cadastro:
     post:
@@ -52,9 +54,9 @@ paths:
                 email: {type: string, format: email}
                 senha: {type: string, format: password, description: De 12 a 256 bytes}
       responses:
-        '200': {description: Conta criada}
-        '409': {description: Conta duplicada}
-        '429': {description: Limite de tentativas}
+        '200': {description: Conta criada, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
+        '409': {description: Conta duplicada, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
+        '429': {description: Limite de tentativas, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
         default: {$ref: '#/components/responses/Erro'}
   /entrar:
     post:
@@ -71,7 +73,7 @@ paths:
                 senha: {type: string, format: password}
       responses:
         '303': {$ref: '#/components/responses/Inicio'}
-        '429': {description: Limite de tentativas}
+        '429': {description: Limite de tentativas, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
         default: {$ref: '#/components/responses/Erro'}
   /sair:
     post:
@@ -111,7 +113,7 @@ paths:
               properties:
                 familia: {type: string, format: uuid}
       responses:
-        '200': {description: Página com link válido por 24 horas}
+        '200': {description: Página com link válido por 24 horas, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
         default: {$ref: '#/components/responses/Erro'}
   /conferir:
     post:
@@ -119,7 +121,7 @@ paths:
       security: [{sessao: []}]
       requestBody: {$ref: '#/components/requestBodies/Convite'}
       responses:
-        '200': {description: Página de confirmação}
+        '200': {description: Página de confirmação, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
         default: {$ref: '#/components/responses/Erro'}
   /aceitar:
     post:
@@ -155,8 +157,8 @@ paths:
                 notas: {type: string}
       responses:
         '303': {$ref: '#/components/responses/Inicio'}
-        '409': {description: Chave reutilizada com dados diferentes}
-        '429': {description: Processamento de fotos ocupado}
+        '409': {description: Chave reutilizada com dados diferentes, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
+        '429': {description: Processamento de fotos ocupado, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
         default: {$ref: '#/components/responses/Erro'}
   /caes/{id}/foto:
     get:
@@ -169,6 +171,7 @@ paths:
           schema: {type: string, format: uuid}
       responses:
         '200':
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
           description: Foto sem metadados originais
           content:
             image/jpeg:
@@ -192,9 +195,14 @@ paths:
                 peso: {type: string, description: De 0,001 a 999,999 kg com ponto ou vírgula}
       responses:
         '303': {$ref: '#/components/responses/Inicio'}
-        '409': {description: Chave reutilizada com dados diferentes}
+        '409': {description: Chave reutilizada com dados diferentes, headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}}
         default: {$ref: '#/components/responses/Erro'}
 components:
+  headers:
+    RequestID:
+      description: ID gerado pelo servidor para localizar a requisição no log.
+      required: true
+      schema: {type: string}
   securitySchemes:
     sessao:
       type: apiKey
@@ -212,8 +220,11 @@ components:
               convite: {type: string, description: Código privado do fragmento do link}
   responses:
     Inicio:
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       description: Redirecionamento para /
     Falha:
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       description: Serviço indisponível
     Erro:
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       description: Dados inválidos (400), autenticação inválida (401), origem recusada (403), grupo ou convite indisponível (404) ou falha interna (503)

@@ -16,14 +16,15 @@ import (
 type Service struct{ DB *sql.DB }
 
 var (
-	InvalidName     = errors.New("Informe seu nome com até 100 bytes.")
-	InvalidEmail    = errors.New("Informe um e-mail válido com até 254 bytes.")
-	InvalidPassword = errors.New("Use uma senha de 12 a 256 bytes. Letras sem acento e números ocupam 1 byte cada.")
-	Invalid         = errors.New("Confira os dados informados.")
-	Unauthorized    = errors.New("Entre novamente ou confira seu e-mail e senha.")
-	Conflict        = errors.New("Não foi possível cadastrar essa conta.")
-	Unavailable     = errors.New("Grupo ou convite indisponível.")
-	Busy            = errors.New("Muitas tentativas. Aguarde um minuto.")
+	InvalidName   = errors.New("Informe seu nome com até 100 bytes.")
+	InvalidEmail  = errors.New("Informe um e-mail válido com até 254 bytes.")
+	ShortPassword = errors.New("Use uma senha de pelo menos 12 bytes.")
+	LongPassword  = errors.New("Use uma senha de até 256 bytes. Letras com acento podem ocupar mais de 1 byte.")
+	Invalid       = errors.New("Confira os dados informados.")
+	Unauthorized  = errors.New("Entre novamente ou confira seu e-mail e senha.")
+	Conflict      = errors.New("Não foi possível cadastrar essa conta.")
+	Unavailable   = errors.New("Grupo ou convite indisponível.")
+	Busy          = errors.New("Muitas tentativas. Aguarde um minuto.")
 )
 
 func digest(token string) []byte {
@@ -46,8 +47,11 @@ func derive(password string, salt []byte) ([]byte, error) {
 
 func validName(name string) bool { return name != "" && len(name) <= 100 }
 func newPassword(password string) ([]byte, []byte, error) {
-	if len(password) < 12 || len(password) > 256 {
-		return nil, nil, InvalidPassword
+	if len(password) < 12 {
+		return nil, nil, ShortPassword
+	}
+	if len(password) > 256 {
+		return nil, nil, LongPassword
 	}
 	salt := make([]byte, 16)
 	rand.Read(salt)
