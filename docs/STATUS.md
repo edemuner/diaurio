@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapa 1 verificada localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 3.2 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1 e 3.2 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
 
 ## Concluído
 
@@ -54,7 +54,7 @@ Atualizado em 16/12/2026.
 - O [servidor](../internal/web/forms.go) restaura campos seguros no formulário correspondente. Senhas e arquivos ficam vazios. Após erro de validação no perfil ou na pesagem, a seção reabre e preserva a chave de reenvio. Veja o [roteiro local](local.md) e o [contrato HTTP](../api/openapi.yaml).
 - O [teste no Chrome](../tests/e2e/familia.cjs) passou a 375 × 760 nos temas claro e escuro. Conferiu teclado, foco, descrição acessível e remoção do erro de senha, com o aviso e o botão visíveis. Na resposta HTTP 400 aberta no Chrome em tela virtual, a saída de fala do Orca incluiu o nome do campo e a orientação de pelo menos 12 bytes. O menor contraste calculado entre texto e fundo dos quatro tipos de aviso foi de 7,15 para 1.
 - Passaram também os cenários de senha incorreta, fuso inválido, foto inválida, peso zero, pesagem anterior ao nascimento, dois responsáveis, três cães, terceira conta isolada e reenvio concorrente.
-- Passaram `go vet ./...`, `sh deploy/check.sh` com PostgreSQL e detector de corridas, [testes HTTP](../internal/web/app_test.go), leitura do OpenAPI e referências internas, links locais e `git diff --check`. Verificação local, sem confirmação do GitHub Actions para esta etapa.
+- Passaram `go vet ./...`, `sh deploy/check.sh` com PostgreSQL e detector de corridas, [testes HTTP](../internal/web/app_test.go), leitura do OpenAPI e referências internas, links locais e `git diff --check`. A [execução 49712452725](https://github.com/edemuner/diaurio/actions/runs/49712452725) do GitHub Actions passou no commit `9e7dfdb` com o mesmo script de integração.
 
 ## Próxima etapa
 
