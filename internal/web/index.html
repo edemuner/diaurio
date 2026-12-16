@@ -137,6 +137,7 @@ form[action="/atividades"] button{width:100%}
 <div class="actions">
 <button type="button" class="meal">Refeição</button>
 <button type="button" class="walk">Passeio</button>
+<button type="button" class="medicine">Medicamento</button>
 <button type="button" class="secondary history">Histórico</button>
 </div>
 <details><summary>Ver perfil</summary><dl></dl></details>
@@ -163,6 +164,18 @@ form[action="/atividades"] button{width:100%}
 <label>Notas (opcional)<textarea name="notas" rows="2"></textarea></label>
 <div class="review"></div>
 <button>Registrar agora</button>
+</form>
+</template>
+<template id="treatment">
+<label>Medicamento<input required name="titulo" maxlength="120"></label>
+<label>Dose<input required name="dose" inputmode="decimal"></label>
+<label>Unidade<input required name="unidade" maxlength="32"></label>
+</template>
+<template id="dose">
+<form method="post" action="/doses">
+<input type="hidden" name="familia"><input type="hidden" name="chave">
+<input type="hidden" name="ocorrencia"><input type="hidden" name="versao"><input type="hidden" name="acao">
+<button></button>
 </form>
 </template>
 <template id="task">

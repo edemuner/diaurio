@@ -15,6 +15,7 @@ import (
 	"github.com/edemuner/diaurio/internal/caes"
 	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/rotina"
+	"github.com/edemuner/diaurio/internal/saude"
 )
 
 //go:embed index.html
@@ -24,21 +25,22 @@ var html string
 var script string
 
 type application struct {
-	schedule agenda.Service
-	dogs     caes.Service
-	routine  rotina.Service
-	service  familia.Service
-	log      *slog.Logger
-	mu       sync.Mutex
-	until    time.Time
-	attempts map[string]int
+	healthcare saude.Service
+	schedule   agenda.Service
+	dogs       caes.Service
+	routine    rotina.Service
+	service    familia.Service
+	log        *slog.Logger
+	mu         sync.Mutex
+	until      time.Time
+	attempts   map[string]int
 }
 
 func Application(db *sql.DB, log *slog.Logger) http.Handler {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	a := &application{schedule: agenda.Service{DB: db}, routine: rotina.Service{DB: db}, dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
+	a := &application{healthcare: saude.Service{DB: db}, schedule: agenda.Service{DB: db}, routine: rotina.Service{DB: db}, dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health(db.PingContext))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -52,10 +54,11 @@ func Application(db *sql.DB, log *slog.Logger) http.Handler {
 		io.WriteString(w, script)
 	})
 	mux.HandleFunc("GET /hoje", a.handle)
+	mux.HandleFunc("GET /doses", a.handle)
 	mux.HandleFunc("GET /atividades", a.handle)
 	mux.HandleFunc("POST /atividades", a.handle)
 	mux.HandleFunc("GET /caes/{id}/foto", a.handle)
-	for _, path := range []string{"tarefas", "ocorrencias", "caes", "pesagens", "cadastro", "entrar", "sair", "familias", "convidar", "conferir", "aceitar"} {
+	for _, path := range []string{"tratamentos", "doses", "tarefas", "ocorrencias", "caes", "pesagens", "cadastro", "entrar", "sair", "familias", "convidar", "conferir", "aceitar"} {
 		mux.HandleFunc("POST /"+path, a.handle)
 	}
 	protection := http.NewCrossOriginProtection()
@@ -84,7 +87,7 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch r.URL.Path {
-		case "/atividades", "/tarefas", "/ocorrencias":
+		case "/tratamentos", "/doses", "/atividades", "/tarefas", "/ocorrencias":
 		default:
 			var err error
 			fields, err = readFields(w, r)
@@ -161,6 +164,21 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 		return nil, nil
 	}
 	switch r.URL.Path {
+	case "/tratamentos":
+		var treatment saude.Treatment
+		if err := readObject(w, r, 8192, &treatment); err != nil {
+			return nil, err
+		}
+		return a.healthcare.Create(ctx, user, treatment)
+	case "/doses":
+		if r.Method != http.MethodPost {
+			return a.healthcare.Review(ctx, user, r.URL.Query().Get("ocorrencia"))
+		}
+		var action saude.Action
+		if err := readObject(w, r, 32<<10, &action); err != nil {
+			return nil, err
+		}
+		return a.healthcare.Change(ctx, user, action)
 	case "/tarefas":
 		var task agenda.Task
 		if err := readObject(w, r, 8192, &task); err != nil {

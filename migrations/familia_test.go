@@ -38,7 +38,7 @@ func TestFamilias(t *testing.T) {
 	request := func(cookie *http.Cookie, path string, data any) *httptest.ResponseRecorder {
 		method := "POST"
 		var body io.Reader
-		if path == "/hoje" || strings.HasPrefix(path, "/atividades?") {
+		if path == "/hoje" || strings.HasPrefix(path, "/doses?") || strings.HasPrefix(path, "/atividades?") {
 			method = "GET"
 		} else {
 			content, _ := json.Marshal(data)
@@ -170,6 +170,9 @@ func TestFamilias(t *testing.T) {
 	})
 	t.Run("Agenda", func(t *testing.T) {
 		testAgenda(t, db, request, g.ID, id, ana, joao, bia)
+	})
+	t.Run("Medicamentos", func(t *testing.T) {
+		testDoses(t, db, request, g.ID, id, ana, joao, bia)
 	})
 	if _, err := db.Exec("UPDATE app.membros SET ativo=false WHERE familia_id=$1 AND NOT administrador", g.ID); err != nil {
 		t.Fatal(err)

@@ -203,3 +203,10 @@ func Complete(ctx context.Context, tx *sql.Tx, group, operation, dog, occurrence
  VALUES($1,$2,$3,'tarefa',$4,$5,$6)`, group, operation, dog, now, title, occurrence)
 	return err
 }
+
+// Administer preserva a dose da ocorrência no momento do registro.
+func Administer(ctx context.Context, tx *sql.Tx, group, operation, dog, occurrence, medicine, dose, unit, notes string) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO app.atividades(familia_id,operacao_id,cao_id,tipo,instante,ocorrencia_id,medicamento,dose,unidade,notas)
+ VALUES($1,$2,$3,'medicamento',clock_timestamp(),$4,$5,$6,$7,$8)`, group, operation, dog, occurrence, medicine, dose, unit, notes)
+	return err
+}

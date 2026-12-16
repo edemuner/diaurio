@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4 e 5 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4 e 5 verificadas localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 6 verificadas localmente.
 
 ## Concluído
 
@@ -91,6 +91,16 @@ Atualizado em 16/12/2026.
 - As tarefas registram o que os responsáveis informam. Para atualizar outro aparelho, toque em **DiÁUrio**. O horário do aviso fica salvo. Notificações e sincronização automática entram na etapa 7.
 - A [execução 49833024664](https://github.com/edemuner/diaurio/actions/runs/49833024664) do GitHub Actions passou no commit `82972ff` com o mesmo script de integração.
 
+## Etapa 6 • Medicamentos
+
+- Em 16/12/2026, conforme [D24](decisoes.md), a [migração 006](../migrations/006_medicamentos.sql) vinculou os tratamentos por cão à agenda. A revisão consulta a última administração do mesmo medicamento. O cartão mostra a última dose registrada para o cão. Veja o [guia de atualização e demonstração](local.md) e o [contrato HTTP](../api/openapi.yaml).
+- No [Playwright](../tests/e2e/familia.cjs), com três cães e dois responsáveis em contextos distintos do Chrome a 375 × 760, conferimos o erro para dose zero e a revisão nos dois temas. Ao disputar a mesma dose, uma conta recebeu 200 e a outra recebeu 409 com o nome de quem assumiu. A terceira conta, de outra família, recebeu 404. Simulamos perda da resposta após confirmar. O reenvio recuperou a mesma operação e o histórico exibiu uma única administração.
+- No Compose descartável, uma dose assumida e duas administrações conservaram os vínculos após reinício. Em Pacific/Kiritimati e Pacific/Pago_Pago, o aviso das 23h45 ficou na véspera de cada dose das 00h15. A reversão da migração foi bloqueada com tratamentos. Sem tratamentos, a reversão e a reaplicação preservaram refeições, passeios e conclusão de tarefa.
+- Os [testes com PostgreSQL](../migrations/medicamentos_test.go) cobriram o fim inclusivo, a liberação explícita, o reenvio de uma ação antiga, o bloqueio da conclusão como tarefa comum, duas confirmações concorrentes e a revisão do próximo horário. Os [testes de validação](../internal/saude/tratamentos_test.go) cobriram precisão, formato e unidade.
+- Nas primeiras execuções simultâneas do Compose, o banco demorou a inicializar e excedeu o prazo de saúde. Na repetição isolada, `sh deploy/check.sh` passou com PostgreSQL, detector de corridas e saúde 200, 503 e 200.
+- Passaram `go vet ./...`, a validação do OpenAPI, os links locais, `git diff --check` e a conferência de respostas 200, 400, 401, 404 e 409. Os logs de acesso não continham os nomes fictícios dos medicamentos, o valor da dose nem as notas.
+- Apenas quem assumiu pode confirmar ou liberar. Uma interrupção mantém a reserva. O sistema protege o registro por ocorrência. Não comprova o cuidado físico nem reúne tratamentos cadastrados em duplicidade. Por enquanto, toque em **DiÁUrio** no outro aparelho para atualizar Hoje.
+
 ## Próxima etapa
 
-**6 — Medicamentos.** Criar tratamento com término e testar a disputa pela mesma dose em dois celulares. Somente um responsável poderá assumir a dose e somente uma administração deverá aparecer no histórico.
+**7 — PWA e avisos.** Implementar instalação, atualização automática de Hoje, estado desconectado, reconexão e avisos. Verificar nos celulares da família o lembrete antecipado, o aviso de conclusão e a consulta das pendências com push recusado.

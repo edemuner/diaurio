@@ -38,6 +38,17 @@ D22. Em 16/12/2026, o solicitante pediu o início da etapa 4, Rotina e históric
 
 D23. Em 16/12/2026, o solicitante pediu a implementação da etapa 5, Agenda, sem ressalvas adicionais. Conforme D09 e D17, a entrega inclui tarefas únicas e recorrentes por cão, atribuição, antecedência, adiamento, conclusão e histórico, com reposição após reinício e verificação da data local. Tratamentos e envio de avisos seguem nas etapas 6 e 7.
 
+D24. Em 16/12/2026, o solicitante pediu o início da próxima fase, a etapa 6, Medicamentos, sem ressalvas adicionais. Conforme D09 e D17, a entrega cobre tratamentos por cão, horários com término, revisão da última administração, disputa pela dose, reconciliação explícita e histórico. A sincronização automática e o envio de avisos seguem na etapa 7.
+
+## Detalhes de implementação da etapa 6
+
+Em 16/12/2026, adotamos as escolhas abaixo para executar D24. Elas complementam D23 e mantêm as decisões anteriores.
+
+- Cada tratamento usa uma tarefa da agenda para definir cão, horários e duração. Assim há uma única regra de recorrência. O vínculo com o tratamento bloqueia a conclusão comum. Uma tarefa de texto livre continua sendo uma tarefa, ainda que o título coincida com o nome de um medicamento.
+- O nome exato, sem espaços nas pontas, identifica o medicamento na família. Isso evita juntar nomes parecidos por engano. Grafias diferentes levam a históricos distintos na revisão. A dose é um decimal positivo, com até nove dígitos inteiros e seis casas, sem arredondamento. A unidade é texto livre de até 32 caracteres. A atividade preserva esses valores para que o histórico independa do tratamento vigente.
+- A atribuição sugere quem vai cuidar. Qualquer membro ativo pode assumir uma dose disponível. Só essa conta pode confirmar ou liberar aquela ocorrência. A versão muda também ao assumir e liberar, impedindo o uso de uma confirmação antiga. Expirar a reserva automaticamente poderia reabrir uma dose já administrada durante uma interrupção. A consequência é que a dose permanece assumida mesmo se a conta perder acesso. A família precisa esclarecer o que ocorreu e recuperar o acesso para resolver a pendência.
+- A exclusividade vale por ocorrência. Tratamentos cadastrados separadamente, mesmo com horários iguais, não são reunidos. O aplicativo registra as informações da família e não avalia a prescrição.
+
 ## Detalhes de implementação da etapa 5
 
 Em 16/12/2026, a etapa 5 adotou as escolhas abaixo para executar D23. Elas complementam o plano sem substituir decisões anteriores.

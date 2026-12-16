@@ -264,6 +264,89 @@ async function agenda(ana, joao, bia, group) {
   console.log('Agenda, atribuição, atraso, adiamento, conflito e histórico verificados.')
 }
 
+async function medication(ana, joao, bia, group) {
+  const dialog = page => page.getByRole('dialog')
+  const row = page => page.locator('.scheduled').filter({ hasText: 'Teste M' }).first()
+  const review = page => row(page).getByText('Revisar dose').click()
+  const card = page => page.locator('article').first()
+  const refresh = async page => {
+    await Promise.all([page.waitForResponse(base + '/hoje'), page.getByText('DiÁUrio').click()])
+    await page.waitForFunction(() => !document.querySelector('main').hasAttribute('aria-busy'))
+  }
+  await card(ana).getByText('Medicamento').click()
+  const form = dialog(ana).locator('form')
+  await form.getByLabel('Medicamento').fill('Teste M')
+  await form.getByLabel('Dose').fill('0')
+  await form.getByLabel('Unidade').fill('mL')
+  await form.getByLabel('Início').fill(group.hoje + 'T00:05')
+  await form.getByLabel('Repetição').selectOption('diaria')
+  await form.getByLabel('Último dia').fill(group.hoje)
+  await form.getByText('Salvar tratamento').click()
+  await checkField(ana, form, 'dose', 'Informe uma dose maior')
+  await form.getByLabel('Dose').fill('0,125')
+  await form.getByText('Salvar tratamento').click()
+  await ana.getByText('Tratamento cadastrado.').waitFor()
+  await refresh(joao)
+  const [result] = await Promise.all([
+    ana.waitForResponse(resp => resp.url().startsWith(base + '/doses?')), review(ana), review(joao)
+  ])
+  assert.equal((await bia.request.get(result.url())).status(), 404)
+  for (const page of [ana, joao]) {
+    await dialog(page).getByText('Mel · Teste M · 0,125 mL').waitFor()
+    await dialog(page).getByText('Sem registro').waitFor()
+    assert.ok(await dialog(page).evaluate(el => el.scrollWidth <= el.clientWidth &&
+      document.documentElement.scrollWidth <= innerWidth))
+    if (process.env.SCREENSHOT_DIR) {
+      await page.screenshot({ path: process.env.SCREENSHOT_DIR + '/dose-' + (page === ana ? 'claro' : 'escuro') + '.png' })
+    }
+  }
+  const claim = async page => {
+    const [response] = await Promise.all([
+      page.waitForResponse(base + '/doses'), dialog(page).getByText('Vou administrar').click()
+    ])
+    return response.status()
+  }
+  const statuses = await Promise.all([claim(ana), claim(joao)])
+  assert.deepEqual([...statuses].sort(), [200, 409])
+  const [winner, other, author] = statuses[0] === 200 ? [ana, joao, 'Ana'] : [joao, ana, 'João']
+  await dialog(other).getByText(new RegExp('Dose assumida por ' + author)).waitFor()
+  await dialog(other).getByText('Atualizar Hoje').click()
+  await row(other).getByText(/Dose assumida por/).waitFor()
+  await review(other)
+  await dialog(other).getByText(/Dose assumida por/).waitFor()
+  assert.equal(await dialog(other).locator('form').count(), 0)
+  await dialog(other).getByText('Fechar').click()
+  await row(winner).getByText(/Você assumiu/).waitFor()
+  await refresh(winner)
+  await review(winner)
+  await dialog(winner).getByLabel('Notas').fill('Registro de teste')
+  let saved
+  await winner.route('**/doses', async route => {
+    const response = await route.fetch()
+    assert.equal(response.status(), 200)
+    saved = await response.json()
+    await route.abort()
+  }, { times: 1 })
+  const confirm = dialog(winner).getByText('Confirmar administração')
+  await confirm.click()
+  await dialog(winner).getByRole('alert').filter({ hasText: 'conexão' }).waitFor()
+  const [retry] = await Promise.all([winner.waitForResponse(base + '/doses'), confirm.click()])
+  assert.deepEqual(await retry.json(), saved)
+  await winner.getByText('Administração registrada.').waitFor()
+  // A agenda antiga continua aberta no outro celular.
+  await review(other)
+  await dialog(other).getByText(new RegExp('Administração registrada por ' + author)).waitFor()
+  assert.equal(await dialog(other).locator('form').count(), 0)
+  await dialog(other).getByText('Fechar').click()
+  await refresh(other)
+  await card(other).getByText(new RegExp(author + ' · Teste M · 0,125 mL')).waitFor()
+  await card(other).getByText('Histórico').click()
+  await dialog(other).getByText('Registro de teste').waitFor()
+  assert.equal(await dialog(other).getByText('Administração registrada').count(), 1)
+  await dialog(other).getByText('Fechar').click()
+  console.log('Tratamento, disputa da dose, retomada e histórico único verificados.')
+}
+
 async function test() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
@@ -404,6 +487,7 @@ async function test() {
     }
     await routine(ana, joao, bia, familias[0])
     await agenda(ana, joao, bia, familias[0])
+    await medication(ana, joao, bia, familias[0])
     await joao.getByText('Sair').click()
     await joao.getByText('Primeiro acesso').waitFor()
     assert.equal((await joao.request.get(base + photo)).status(), 401)

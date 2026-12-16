@@ -139,6 +139,22 @@ A agenda usa o fuso da família mesmo quando o celular está em outro fuso. **Um
 
 O servidor cria a primeira ocorrência mesmo se o início for distante. Gera as demais até oito dias à frente, repõe na inicialização e verifica a cada hora. Cada transação salva também o próximo instante a gerar. A unicidade por tarefa e horário protege o reprocessamento. Se a reposição falhar, consulte os logs de app e db. O [contrato HTTP](../api/openapi.yaml) descreve os campos de `GET /hoje`, `POST /tarefas` e `POST /ocorrencias`. Se a resposta se perder, repita o envio no mesmo formulário sem editar os dados.
 
+## Etapa 6 • Medicamentos
+
+Preserve os volumes do banco e das fotos. Com COMPOSE_FILE definido, execute `docker compose up --build --wait` e reabra as abas antigas. A [migração 006](../migrations/006_medicamentos.sql) vincula os tratamentos à agenda e acrescenta a autoria da reserva e os dados da administração. O retorno à migração anterior é bloqueado se já houver tratamentos. Para recuperar o ambiente anterior, restaure a cópia coordenada do banco e das fotos em ambiente isolado e use a imagem correspondente.
+
+### Demonstração com dados fictícios
+
+1. Na conta de Ana, com Mel, Lua e Bento cadastrados, toque em **Medicamento** no cartão de Mel. Informe **Teste M**, dose **0,125**, unidade **mL** e início hoje às 00h05. Escolha repetição diária até amanhã. Confira os dois horários em Hoje e em **Próximos dias**. A agenda respeita o último dia inclusive e permite adiar só o aviso.
+2. Na conta de João, toque em **DiÁUrio**. Nos dois aparelhos, abra **Revisar dose** no mesmo horário. Confira o cão, medicamento, dose, horário previsto e último registro do mesmo medicamento. A revisão procura o nome exato naquele cão, inclusive em tratamentos anteriores. Já o cartão mostra a última dose registrada de qualquer medicamento.
+3. Toque em **Vou administrar** nos dois aparelhos. Confira qual conta assumiu a dose. O outro aparelho recebe o estado atual e oferece **Atualizar Hoje**. Feche e reabra a tela. A dose permanece assumida, sem registro de administração. O tempo e o reinício do servidor não a liberam.
+4. Para simular desistência sem administração, na conta que assumiu, escolha **Revisar dose**, **Liberar a dose** e **Não administrei, liberar dose**. Outra conta pode então assumir. Se houver dúvida sobre o que ocorreu, mantenha a reserva e confira com a família.
+5. Para simular a conclusão, use **Revisar dose**, preencha as notas se desejar e toque em **Confirmar administração**. Confirme apenas após realizar o cuidado. Confira uma única entrada em **Histórico**, com autoria, dose, unidade, horário previsto e instante do registro no servidor. A próxima dose permanece independente.
+
+O [contrato](../api/openapi.yaml) descreve `POST /tratamentos`, `GET /doses?ocorrencia=…` e `POST /doses`. Cada ação usa sua própria chave. Se perder a resposta, confira o estado online antes de agir. Reenviar os mesmos dados no mesmo formulário recupera a operação original. Reabra a revisão para consultar a situação atual. Uma dose assumida só pode ser resolvida pela própria conta. Se for preciso recuperar a senha, use o procedimento administrativo deste guia.
+
+A proteção contra registros duplicados vale para o mesmo horário de um tratamento. Ela não abrange cadastros separados nem comprova que o cuidado aconteceu. Até a etapa 7, atualize Hoje manualmente no segundo aparelho. Não há envio de notificações.
+
 ## Investigar uma requisição
 
 Com o app em execução, acompanhe os eventos JSON na raiz do projeto.

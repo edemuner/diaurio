@@ -65,37 +65,42 @@ func (t Task) validate(now time.Time) (time.Time, error) {
 
 func (s Service) Create(ctx context.Context, user string, t Task) (rotina.Result, error) {
 	return (rotina.Service{DB: s.DB}).Execute(ctx, user, t.Group, t.Key, t, func(tx *sql.Tx, zone, op string) error {
-		loc, err := time.LoadLocation(zone)
-		if err != nil {
-			return err
-		}
-		now := time.Now().In(loc)
-		start, err := t.validate(now)
-		if err != nil {
-			return err
-		}
-		if t.Owner != "" {
-			var member string
-			err = tx.QueryRowContext(ctx, `SELECT usuario_id FROM app.membros WHERE familia_id=$1 AND usuario_id::text=$2 AND ativo FOR SHARE`, t.Group, t.Owner).Scan(&member)
-			if err == sql.ErrNoRows {
-				return familia.Unavailable
-			}
-			if err != nil {
-				return err
-			}
-		}
-		var id string
-		err = tx.QueryRowContext(ctx, `INSERT INTO app.tarefas(familia_id,operacao_id,cao_id,responsavel,titulo,fuso,inicio,repeticao,horas,fim,antecedencia,proxima)
- SELECT familia_id,$2,id,NULLIF($4,'')::uuid,$5,$6,$7,$8,$9,NULLIF($10,'')::date,$11,$7 FROM app.caes
- WHERE familia_id=$1 AND id::text=$3 RETURNING id`, t.Group, op, t.Dog, t.Owner, strings.TrimSpace(t.Title), zone, start, t.Repeat, t.Hours, t.End, t.Lead).Scan(&id)
+		return t.Schedule(ctx, tx, zone, op)
+	})
+}
+
+// Schedule cria a tarefa e os horários na transação de cadastro.
+func (t Task) Schedule(ctx context.Context, tx *sql.Tx, zone, op string) error {
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return err
+	}
+	now := time.Now().In(loc)
+	start, err := t.validate(now)
+	if err != nil {
+		return err
+	}
+	if t.Owner != "" {
+		var member string
+		err = tx.QueryRowContext(ctx, `SELECT usuario_id FROM app.membros WHERE familia_id=$1 AND usuario_id::text=$2 AND ativo FOR SHARE`, t.Group, t.Owner).Scan(&member)
 		if err == sql.ErrNoRows {
 			return familia.Unavailable
 		}
 		if err != nil {
 			return err
 		}
-		return generate(ctx, tx, id, now.Add(horizon))
-	})
+	}
+	var id string
+	err = tx.QueryRowContext(ctx, `INSERT INTO app.tarefas(familia_id,operacao_id,cao_id,responsavel,titulo,fuso,inicio,repeticao,horas,fim,antecedencia,proxima)
+ SELECT familia_id,$2,id,NULLIF($4,'')::uuid,$5,$6,$7,$8,$9,NULLIF($10,'')::date,$11,$7 FROM app.caes
+ WHERE familia_id=$1 AND id::text=$3 RETURNING id`, t.Group, op, t.Dog, t.Owner, strings.TrimSpace(t.Title), zone, start, t.Repeat, t.Hours, t.End, t.Lead).Scan(&id)
+	if err == sql.ErrNoRows {
+		return familia.Unavailable
+	}
+	if err != nil {
+		return err
+	}
+	return generate(ctx, tx, id, now.Add(horizon))
 }
 
 // Restaura a hora original a cada data civil, inclusive após uma mudança de fuso.

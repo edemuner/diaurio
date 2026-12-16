@@ -87,7 +87,7 @@ function key() {
   return crypto.randomUUID().replaceAll('-', '')
 }
 
-const kinds = {refeicao: 'Refeição', passeio: 'Passeio'}
+const kinds = {refeicao: 'Refeição', passeio: 'Passeio', medicamento: 'Última dose'}
 
 // O servidor inclui o deslocamento do fuso da família em cada instante.
 function describe(activity, today) {
@@ -95,7 +95,8 @@ function describe(activity, today) {
   const day = activity.instante.slice(0, 10)
   const date = day === today ? 'Hoje' : day.split('-').reverse().join('/')
   const grams = activity.gramas ? ' · ' + activity.gramas + ' g' : ''
-  return date + ' às ' + activity.instante.slice(11, 16) + ' · ' + activity.autor + grams
+  const dose = activity.dose ? ' · ' + doseLabel(activity) : ''
+  return date + ' às ' + activity.instante.slice(11, 16) + ' · ' + activity.autor + grams + dose
 }
 
 function panel(title) {
@@ -127,7 +128,7 @@ async function historyPanel(dog) {
       const start = list.children.length
       for (const item of page.atividades) {
         const row = element('li', '')
-        row.append(element('strong', kinds[item.tipo] || 'Tarefa concluída'), describe(item))
+        row.append(element('strong', item.dose ? 'Administração registrada' : kinds[item.tipo] || 'Tarefa concluída'), describe(item))
         if (item.prevista) row.append(element('span', 'Prevista para ' + dateTime(item.prevista)))
         if (item.notas) row.append(element('span', item.notas))
         list.append(row)
@@ -280,6 +281,7 @@ function dogCard(dog, group) {
   }
   card.querySelector('.meal').onclick = () => activityPanel(group, dog, 'refeicao')
   card.querySelector('.walk').onclick = () => activityPanel(group, dog, 'passeio')
+  card.querySelector('.medicine').onclick = () => newTask(group, dog)
   card.querySelector('.history').onclick = () => perform(() => historyPanel(dog))
   const profile = card.querySelector('dl')
   for (const [label, value] of [
@@ -303,8 +305,8 @@ function dateTime(iso, today) {
   return (date === today ? 'Hoje' : date.split('-').reverse().join('/')) + ' às ' + iso.slice(11, 16)
 }
 
-function newTask(group) {
-  const dialog = panel('Nova tarefa')
+function newTask(group, patient) {
+  const dialog = panel(patient ? 'Novo tratamento' : 'Nova tarefa')
   const form = clone('task').firstElementChild
   dialog.append(form)
   const fields = form.elements
@@ -313,7 +315,15 @@ function newTask(group) {
   fields.chave.value = key()
   for (const dog of group.caes) fields.cao.add(new Option(dog.nome, dog.id))
   for (const person of group.membros) fields.responsavel.add(new Option(person.nome, person.id))
-  fields.inicio.value = group.hoje + 'T08:00'
+  if (patient) {
+    form.action = '/tratamentos'
+    fields.titulo.closest('label').replaceWith(clone('treatment'))
+    fields.cao.value = patient.id
+    fields.horas.value = ''
+    form.querySelector('button').textContent = 'Salvar tratamento'
+  } else {
+    fields.inicio.value = group.hoje + 'T08:00'
+  }
   fields.repeticao.onchange = () => {
     clearError(form)
     fields.horas.disabled = fields.repeticao.value !== 'intervalo'
@@ -342,6 +352,67 @@ function taskAction(group, item, title, action) {
   form.querySelector('button').textContent = delay ? 'Salvar aviso' : 'Confirmar conclusão'
 }
 
+function doseLabel(item) {
+  return (item.medicamento || item.titulo) + ' · ' + item.dose.replace('.', ',') + ' ' + item.unidade
+}
+
+function doseState(item) {
+  if (item.conclusao) return 'Administração registrada por ' + item.autor + ' em ' + dateTime(item.conclusao)
+  if (item.minha) return 'Você assumiu esta dose. A confirmação está pendente.'
+  if (item.assumida_por) return 'Dose assumida por ' + item.assumida_por + '. Confira com essa pessoa antes de agir.'
+  return 'Ninguém assumiu esta dose.'
+}
+
+async function reviewDose(group, id) {
+  const dialog = panel('Revisar dose')
+  const loading = element('p', 'Consultando o registro…')
+  dialog.append(loading)
+  let data
+  try {
+    data = await api('/doses?' + new URLSearchParams({ocorrencia: id}))
+  } catch (error) {
+    if (error.status === 401) return account(notice('error', error.message))
+    const alert = notice('error', error.message)
+    loading.replaceWith(alert)
+    return alert.focus()
+  }
+  const item = data.atual
+  loading.replaceWith(element('h3', data.nome_cao + ' · ' + doseLabel(item)),
+    element('p', 'Prevista para ' + dateTime(item.prevista) + ' · ' + group.fuso),
+    element('strong', 'Última administração deste medicamento'),
+    element('p', describe(data.ultima)),
+    notice(item.assumida_por ? 'warning' : 'info', doseState(item)))
+  if (item.conclusao || (item.assumida_por && !item.minha)) return
+
+  function action(kind, label) {
+    const form = clone('dose').firstElementChild
+    const fields = form.elements
+    fields.familia.value = group.id
+    fields.chave.value = key()
+    fields.ocorrencia.value = item.id
+    fields.versao.value = item.versao
+    fields.acao.value = kind
+    form.querySelector('button').textContent = label
+    return form
+  }
+  if (!item.minha) {
+    dialog.append(element('p', 'Aguarde a confirmação de que a dose ficou com você antes de administrar.'),
+      action('assumir', 'Vou administrar'))
+    return
+  }
+  const confirm = action('confirmar', 'Confirmar administração')
+  const notes = element('label', 'Notas (opcional)')
+  notes.append(document.createElement('textarea'))
+  notes.lastChild.name = 'notas'
+  confirm.prepend(notes)
+  const release = element('details', '')
+  release.append(element('summary', 'Liberar a dose'),
+    element('p', 'Só libere se tiver certeza de que a dose não foi administrada.'),
+    action('liberar', 'Não administrei, liberar dose'))
+  dialog.append(element('p', 'Confirme somente depois de administrar. Em caso de dúvida, mantenha a dose assumida e confira com a família.'),
+    confirm, release)
+}
+
 function schedule(view, group) {
   const box = view.querySelector('.agenda')
   if (!group.caes.length) {
@@ -356,9 +427,10 @@ function schedule(view, group) {
   for (const item of group.agenda) {
     const row = element('div', '')
     row.className = 'scheduled'
-    const title = dogs.get(item.cao) + ' · ' + item.titulo
+    const title = dogs.get(item.cao) + ' · ' + (item.dose ? doseLabel(item) : item.titulo)
     const date = dateTime(item.prevista, group.hoje)
-    const rule = repeat[item.repeticao] || 'A cada ' + item.horas + ' h'
+    let rule = repeat[item.repeticao] || 'A cada ' + item.horas + ' h'
+    if (item.dose && item.fim) rule += ' até ' + item.fim.split('-').reverse().join('/')
     row.append(element('strong', title), element('small', rule + ' · ' + (item.responsavel || 'Sem atribuição')))
     if (item.conclusao) {
       row.append(element('span', 'Prevista para ' + date),
@@ -372,17 +444,20 @@ function schedule(view, group) {
       row.classList.add('warning')
     }
     row.append(element('span', (overdue ? 'Atrasada · ' : '') + date))
-    row.append(element('small', (item.versao > 1 ? 'Aviso adiado · ' : 'Aviso · ') + dateTime(item.aviso, group.hoje)))
+    row.append(element('small', (item.adiado ? 'Aviso adiado · ' : 'Aviso · ') + dateTime(item.aviso, group.hoje)))
+    if (item.assumida_por) row.append(element('strong', doseState(item)))
     const buttons = element('div', '')
     buttons.className = 'actions'
     const delay = element('button', 'Adiar aviso')
     delay.className = 'secondary'
     delay.onclick = () => taskAction(group, item, title, 'adiar')
-    const complete = element('button', 'Concluir')
-    complete.onclick = () => taskAction(group, item, title, 'concluir')
+    const complete = element('button', item.dose ? 'Revisar dose' : 'Concluir')
+    complete.onclick = item.dose
+      ? () => perform(() => reviewDose(group, item.id))
+      : () => taskAction(group, item, title, 'concluir')
     buttons.append(delay, complete)
     row.append(buttons)
-    if (item.prevista.slice(0, 10) > group.hoje) future.push(row)
+    if (!item.assumida_por && item.prevista.slice(0, 10) > group.hoje) future.push(row)
     else pending.push(row)
   }
   const summary = box.querySelector('p')
@@ -538,14 +613,17 @@ async function submit(form) {
   } catch (error) {
     if (error.atual) {
       const item = error.atual
-      const detail = item.conclusao
+      const detail = item.dose ? doseState(item) : item.conclusao
         ? 'Conclusão registrada por ' + item.autor + ' em ' + dateTime(item.conclusao)
         : 'Aviso adiado para ' + dateTime(item.aviso)
       const warning = notice('warning', detail + '. Confira a agenda atualizada.')
       const reload = element('button', 'Atualizar Hoje')
       reload.type = 'button'
       reload.dataset.home = ''
-      form.replaceChildren(warning, reload)
+      if (path === '/doses') {
+        const dialog = form.closest('dialog')
+        dialog.replaceChildren(dialog.querySelector('header'), warning, reload)
+      } else form.replaceChildren(warning, reload)
       return warning.focus()
     }
     if (error.status === 401 && path !== '/entrar') return account(notice('error', error.message))
@@ -569,6 +647,11 @@ async function submit(form) {
       return home('Família criada.')
     case '/caes':
       return home('Cão cadastrado.')
+    case '/tratamentos':
+      return home('Tratamento cadastrado.')
+    case '/doses':
+      if (data.get('acao') === 'assumir') return home('Confira na agenda se a dose está com você. Após administrar, abra Revisar dose para confirmar.')
+      return home(data.get('acao') === 'liberar' ? 'Liberação registrada. Confira a situação atual na agenda.' : 'Administração registrada.')
     case '/tarefas':
       return home('Tarefa criada.')
     case '/ocorrencias':

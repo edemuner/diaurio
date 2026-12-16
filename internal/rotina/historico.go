@@ -10,14 +10,17 @@ import (
 )
 
 type Activity struct {
-	Due    *time.Time `json:"prevista,omitempty"`
-	ID     string     `json:"id"`
-	Dog    string     `json:"cao"`
-	Kind   string     `json:"tipo"`
-	At     time.Time  `json:"instante"`
-	Author string     `json:"autor"`
-	Grams  *int       `json:"gramas,omitempty"`
-	Notes  string     `json:"notas,omitempty"`
+	Medicine string     `json:"medicamento,omitempty"`
+	Dose     string     `json:"dose,omitempty"`
+	Unit     string     `json:"unidade,omitempty"`
+	Due      *time.Time `json:"prevista,omitempty"`
+	ID       string     `json:"id"`
+	Dog      string     `json:"cao"`
+	Kind     string     `json:"tipo"`
+	At       time.Time  `json:"instante"`
+	Author   string     `json:"autor"`
+	Grams    *int       `json:"gramas,omitempty"`
+	Notes    string     `json:"notas,omitempty"`
 }
 
 type Page struct {
@@ -25,14 +28,17 @@ type Page struct {
 	Next       string     `json:"antes,omitempty"`
 }
 
-const activitySQL = `SELECT a.id,a.cao_id,a.tipo,a.instante,u.nome,a.gramas,a.notas,oc.prevista
+const columns = `a.id,a.cao_id,a.tipo,a.instante,u.nome,a.gramas,a.notas,oc.prevista,
+ coalesce(a.medicamento,''),coalesce(a.dose::text,''),coalesce(a.unidade,'')`
+
+const activitySQL = `SELECT ` + columns + `
  FROM app.atividades a LEFT JOIN app.ocorrencias oc ON oc.id=a.ocorrencia_id
  JOIN app.operacoes o ON o.id=a.operacao_id
  JOIN app.usuarios u ON u.id=o.autor`
 
 func scanActivity(row interface{ Scan(...any) error }, loc *time.Location) (Activity, error) {
 	var a Activity
-	err := row.Scan(&a.ID, &a.Dog, &a.Kind, &a.At, &a.Author, &a.Grams, &a.Notes, &a.Due)
+	err := row.Scan(&a.ID, &a.Dog, &a.Kind, &a.At, &a.Author, &a.Grams, &a.Notes, &a.Due, &a.Medicine, &a.Dose, &a.Unit)
 	if a.Due != nil {
 		*a.Due = a.Due.In(loc)
 	}
@@ -58,12 +64,12 @@ func (s Service) Latest(ctx context.Context, user, group, zone string) (map[stri
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT a.id,a.cao_id,a.tipo,a.instante,u.nome,a.gramas,a.notas,NULL::timestamptz
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+columns+`
  FROM app.caes c JOIN app.membros m USING(familia_id)
- CROSS JOIN (VALUES ('refeicao'),('passeio')) AS tipos(tipo)
+ CROSS JOIN (VALUES ('refeicao'),('passeio'),('medicamento')) AS tipos(tipo)
  CROSS JOIN LATERAL (SELECT * FROM app.atividades
  WHERE familia_id=c.familia_id AND cao_id=c.id AND tipo=tipos.tipo
- ORDER BY instante DESC,ordem DESC LIMIT 1) a
+ ORDER BY instante DESC,ordem DESC LIMIT 1) a LEFT JOIN app.ocorrencias oc ON oc.id=a.ocorrencia_id
  JOIN app.operacoes o ON o.id=a.operacao_id JOIN app.usuarios u ON u.id=o.autor
  WHERE m.ativo AND m.usuario_id=$1 AND c.familia_id=$2`, user, group)
 	if err != nil {
@@ -117,4 +123,16 @@ func (s Service) History(ctx context.Context, user, dog, before string) (Page, e
 		p.Next = p.Activities[size-1].ID
 	}
 	return p, err
+}
+
+// LastDose procura o mesmo medicamento no histórico do cão, inclusive em tratamentos anteriores.
+func (s Service) LastDose(ctx context.Context, user, dog, medicine string, loc *time.Location) (*Activity, error) {
+	a, err := scanActivity(s.DB.QueryRowContext(ctx, activitySQL+`
+ JOIN app.membros m ON m.familia_id=a.familia_id AND m.ativo AND m.usuario_id=$1
+ WHERE a.cao_id=$2 AND a.tipo='medicamento' AND a.medicamento=$3
+ ORDER BY a.instante DESC,a.ordem DESC LIMIT 1`, user, dog, medicine), loc)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	return &a, err
 }
