@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1 e 3.2 verificadas localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 3.3 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2 e 3.3 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
 
 ## Concluído
 
@@ -70,6 +70,7 @@ Atualizado em 16/12/2026.
 - O teste acompanhou dois responsáveis, três cães com fotos sintéticas e uma terceira conta isolada. Simulou perda de resposta após a gravação do peso e falha de leitura de Hoje após confirmação. O primeiro caso preservou a chave de reenvio e o segundo repetiu apenas a consulta. Os três contextos concluíram os fluxos sem recarregar o documento. A terceira conta cadastrou um cão sem foto na própria família e voltou à entrada quando perdeu a sessão.
 - Os [testes de integração](../migrations/familia_test.go) verificaram aceite concorrente de convite, autoria dos registros, data local, isolamento, uma única pesagem após envios simultâneos e conflito com outra autoria.
 - Passaram `go vet ./...`, os [testes HTTP](../internal/web/app_test.go) e a integração com PostgreSQL e detector de corridas em `sh deploy/check.sh`. O teste de saúde obteve 200, 503 e 200 ao pausar e retomar o banco. Conferimos o OpenAPI, amostras de respostas 200, 400, 401, 403 e 415, os links locais e `git diff --check`.
+- A [execução 49788580921](https://github.com/edemuner/diaurio/actions/runs/49788580921) do GitHub Actions passou no commit `b6588ed` com o mesmo script de integração.
 
 ## Próxima etapa
 
