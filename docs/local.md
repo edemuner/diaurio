@@ -24,7 +24,7 @@ docker compose exec db psql -U diaurio -c 'TABLE goose_db_version'
 
 [GET /healthz](../api/openapi.yaml) retorna HTTP 200 com `{"status":"ok"}` ou 503 com `{"status":"unavailable"}` se a consulta ao banco falhar ou exceder dois segundos. Os logs da aplicação são JSON. A rota registra status e duração, sem parâmetros da URL. A página inicial está em [localhost](http://localhost:8080/).
 
-Para parar e preservar o volume dados, use `docker compose down`.
+Para parar e preservar os volumes dados e fotos, use `docker compose down`.
 
 ## Verificação reproduzível
 
@@ -67,3 +67,11 @@ deps=$(mktemp -d)
 npm install --prefix "$deps" --ignore-scripts playwright-core@1.66.0
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/familia.cjs
 ```
+
+## Cães e Hoje
+
+Ao subir a nova imagem, a migração 003 cria os perfis e pesagens. O Compose monta o volume privado `fotos` em `/fotos`. Preserve esse volume junto com `dados` ao copiar ou restaurar a instalação. Pause as escritas durante a cópia e restaure os dois volumes do mesmo instante antes de iniciar a aplicação. O comando `docker compose down -v` apaga ambos.
+
+Entre em uma família e abra **Cadastrar cão**. Só o nome é obrigatório. Fotos JPEG ou PNG de até 5 MiB e 16 megapixels são convertidas para JPEG sem metadados. Em **Ver perfil**, confira as informações compartilhadas. Em **Registrar peso**, informe kg com até três casas decimais e uma data entre o nascimento, se conhecido, e hoje no fuso da família. O cartão mostra a medição de data mais recente. Na mesma data prevalece a última inserção. Atualize a página no segundo aparelho para conferir.
+
+O teste no navegador acima também cadastra três cães com imagens sintéticas, registra pesagens e verifica os cartões nos temas claro e escuro. A preferência acompanha o sistema.

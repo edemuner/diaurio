@@ -39,6 +39,44 @@ async function test() {
     await bia.goto(base)
     assert.equal(await bia.getByText('Casa Verde').count(), 0)
     console.log('Família verificada em três contextos do Chrome.')
+    ana.setDefaultTimeout(5000)
+    await ana.getByText(/Ainda não há cães/).waitFor()
+    const png = await ana.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+    for (const name of ['Mel', 'Lua', 'Bento']) {
+      await ana.getByText('Cadastrar cão').click()
+      await ana.getByLabel('Nome do cão').fill(name)
+      await ana.getByLabel('Nascimento').fill('2020-01-01')
+      await ana.locator('[name=foto]').setInputFiles({
+        name: 'teste.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')
+      })
+      await ana.getByText('Salvar cão').click()
+      const card = ana.locator('article').filter({ hasText: name })
+      await card.getByText('Registrar peso').click()
+      await card.getByLabel('Peso (kg)').fill('9,125')
+      await card.getByText('Salvar peso').click()
+      await card.getByText('9,125 kg').waitFor()
+    }
+    await joao.goto(base)
+    const first = joao.locator('article').first()
+    const photo = await first.locator('img').getAttribute('src')
+    const data = await first.locator('form').evaluate(form => Object.fromEntries(new FormData(form)))
+    const send = (page, peso) => page.request.post(base + '/pesagens', {
+      form: { ...data, data: '2021-01-01', peso }, headers: { Origin: base }, maxRedirects: 0
+    }).then(response => response.status())
+    assert.equal((await bia.request.get(base + photo)).status(), 404)
+    assert.equal(await send(bia, '5'), 404)
+    assert.deepEqual(await Promise.all([send(joao, '5'), send(joao, '5')]), [303, 303])
+    assert.equal(await send(joao, '6'), 409)
+    for (const colorScheme of ['light', 'dark']) {
+      await joao.emulateMedia({ colorScheme })
+      await joao.goto(base)
+      assert.equal(await joao.locator('article').count(), 3)
+      assert.equal(await joao.getByText('9,125 kg').count(), 3)
+      assert.equal(await joao.locator('article').filter({ hasText: /anos/ }).count(), 3)
+      assert.ok(await joao.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+        [...document.images].every(img => img.naturalWidth > 0)))
+    }
+    console.log('Três perfis, fotos privadas, temas, pesagens e reenvio verificados.')
   } finally {
     await browser.close()
   }

@@ -2,15 +2,16 @@
 <html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Família · DiÁUrio</title>
+<title>Hoje · DiÁUrio</title>
 <style>
 :root{color-scheme:light dark;--paper:#fff;--ink:#183b34;--accent:#146652;background:#eff5ef;color:var(--ink);font:17px/1.5 system-ui}
 @media(prefers-color-scheme:dark){:root{--paper:#18352e;--ink:#f3faf4;--accent:#206f5d;background:#10231f}}
 body{max-width:32rem;margin:auto;padding:1rem}header{display:flex;align-items:center;justify-content:space-between}
 section,[role=status]{padding:1.2rem;margin:1rem 0;background:var(--paper);border-radius:1rem}
 h1,h2{margin:0;font-size:1.35rem}label{display:block;margin:.7rem 0}
-input,button{font:inherit;box-sizing:border-box;padding:.65rem;border:1px solid #79928c;border-radius:.6rem}
-input{width:100%;display:block}button{background:var(--accent);color:white;font-weight:bold;cursor:pointer}a{color:inherit}body{overflow-wrap:anywhere}
+input,select,textarea,button{font:inherit;box-sizing:border-box;padding:.65rem;border:1px solid #79928c;border-radius:.6rem}
+input,select,textarea{min-width:0;width:100%;display:block}button{background:var(--accent);color:white;font-weight:bold;cursor:pointer}a{color:inherit}body{overflow-wrap:anywhere}
+article{border-block-end:1px solid #79928c;padding:1rem 0}.identity{display:flex;align-items:center;gap:.8rem;margin-bottom:.6rem}img{object-fit:cover;border-radius:50%}h3,dd{margin:0}dt{font-weight:bold;margin-top:.5rem}summary{padding:.6rem 0;cursor:pointer;font-weight:600}dd{white-space:pre-wrap}
 </style>
 <header><h1><a href="/">DiÁUrio</a></h1>{{if .Signed}}<form method="post" action="/sair"><button>Sair</button></form>{{end}}</header>
 <main>
@@ -24,7 +25,47 @@ input{width:100%;display:block}button{background:var(--accent);color:white;font-
 <section><h2>Entrar em {{.Preview}}?</h2><p>Seu nome ficará visível para os outros responsáveis.</p>
 <form method="post" action="/aceitar"><input type="hidden" name="convite" value="{{.Token}}"><button>Aceitar convite</button></form></section>
 {{else if not .Message}}
-{{range .Groups}}
+{{range $group := .Groups}}
+<section><h2>Hoje · {{.Name}}</h2>
+{{range .Dogs}}
+<article>
+<div class="identity">
+{{if .Photo}}<img src="/caes/{{.ID}}/foto" alt="Foto de {{.Name}}" width="72" height="72">{{end}}
+<div><h3>{{.Name}}</h3>
+{{if .Age}}{{.Age}}{{else}}Idade desconhecida{{end}}
+<div>{{if .Weight}}<strong>{{.Weight}} kg</strong> · {{.Measured}}{{else}}Sem pesagem{{end}}</div></div>
+</div>
+<details><summary>Ver perfil</summary>
+<dl>{{if .Birth}}<dt>Nascimento</dt><dd>{{.Birth}}</dd>{{end}}
+{{if .Breed}}<dt>Raça</dt><dd>{{.Breed}}</dd>{{end}}
+{{if .Sex}}<dt>Sexo</dt><dd>{{.Sex}}</dd>{{end}}
+{{if .Neutered}}<dt>Castração</dt><dd>{{.Neutered}}</dd>{{end}}
+<dt>Alergias</dt><dd>{{or .Allergies "Sem informação"}}</dd>
+<dt>Condições</dt><dd>{{or .Conditions "Sem informação"}}</dd>
+<dt>Restrições alimentares</dt><dd>{{or .Diet "Sem informação"}}</dd>
+{{if .Notes}}<dt>Notas</dt><dd>{{.Notes}}</dd>{{end}}</dl></details>
+<details><summary>Registrar peso</summary>
+<form method="post" action="/pesagens">
+<input type="hidden" name="cao" value="{{.ID}}"><input type="hidden" name="chave" value="{{key}}">
+<label>Peso (kg)<input name="peso" required inputmode="decimal" placeholder="8,250"></label>
+<label>Data da pesagem<input name="data" type="date" required max="{{$group.Today}}" value="{{$group.Today}}"></label>
+<button>Salvar peso</button></form></details>
+</article>
+{{else}}<p>Ainda não há cães nesta família. Cadastre o primeiro para acompanhar o peso.</p>{{end}}
+<details><summary>Cadastrar cão</summary>
+<form action="/caes" method="post" enctype="multipart/form-data">
+<input type="hidden" name="familia" value="{{.ID}}"><input type="hidden" name="chave" value="{{key}}">
+<label>Nome do cão<input name="nome" required maxlength="50"></label>
+<label>Foto (JPEG ou PNG, até 5 MiB e 16 MP)<input type="file" name="foto" accept="image/jpeg,image/png"></label>
+<label>Raça<input name="raca"></label>
+<label>Nascimento<input name="nascimento" type="date" max="{{.Today}}"></label>
+<label>Sexo<select name="sexo"><option value="">Sem informação</option><option>Macho</option><option>Fêmea</option></select></label>
+<label>Castração<select name="castrado"><option value="">Sem informação</option><option>Sim</option><option>Não</option></select></label>
+<label>Alergias<input name="alergias"></label>
+<label>Condições<input name="condicoes"></label>
+<label>Restrições alimentares<input name="restricoes"></label>
+<label>Notas<textarea name="notas"></textarea></label>
+<button>Salvar cão</button></form></details></section>
 <section><h2>{{.Name}}</h2><small>{{.Zone}}</small><p>Responsáveis</p>
 <ul>{{range .Members}}<li>{{.}}</li>{{end}}</ul>
 {{if .Admin}}<form method="post" action="/convidar"><input type="hidden" name="familia" value="{{.ID}}"><button>Criar convite</button></form>{{end}}</section>

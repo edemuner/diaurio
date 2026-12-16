@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.2.0
+  version: 0.3.0
 paths:
   /healthz:
     get:
@@ -32,7 +32,7 @@ paths:
                     enum: [unavailable]
   /:
     get:
-      summary: Exibe entrada ou famílias e responsáveis ativos da conta
+      summary: Exibe entrada ou Hoje com cães, famílias e responsáveis ativos da conta
       security: [{}, {sessao: []}]
       responses:
         '200': {description: Página HTML}
@@ -128,6 +128,71 @@ paths:
       requestBody: {$ref: '#/components/requestBodies/Convite'}
       responses:
         '303': {$ref: '#/components/responses/Inicio'}
+        default: {$ref: '#/components/responses/Erro'}
+  /caes:
+    post:
+      summary: Cadastra um cão na família ativa
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [familia, chave, nome]
+              properties:
+                familia: {type: string, format: uuid}
+                chave: {type: string, pattern: '^[a-f0-9]{32}$'}
+                nome: {type: string}
+                foto: {type: string, format: binary, description: JPEG ou PNG até 5 MiB e 16 MP}
+                nascimento: {type: string, format: date}
+                raca: {type: string}
+                sexo: {type: string, enum: ['', Macho, Fêmea]}
+                castrado: {type: string, enum: ['', Sim, Não]}
+                alergias: {type: string}
+                condicoes: {type: string}
+                restricoes: {type: string}
+                notas: {type: string}
+      responses:
+        '303': {$ref: '#/components/responses/Inicio'}
+        '409': {description: Chave reutilizada com dados diferentes}
+        '429': {description: Processamento de fotos ocupado}
+        default: {$ref: '#/components/responses/Erro'}
+  /caes/{id}/foto:
+    get:
+      summary: Obtém a foto privada de um cão
+      security: [{sessao: []}]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Foto sem metadados originais
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Erro'}
+  /pesagens:
+    post:
+      summary: Adiciona pesagem na data local informada
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [cao, chave, data, peso]
+              properties:
+                cao: {type: string, format: uuid}
+                chave: {type: string, pattern: '^[a-f0-9]{32}$'}
+                data: {type: string, format: date}
+                peso: {type: string, description: De 0,001 a 999,999 kg com ponto ou vírgula}
+      responses:
+        '303': {$ref: '#/components/responses/Inicio'}
+        '409': {description: Chave reutilizada com dados diferentes}
         default: {$ref: '#/components/responses/Erro'}
 components:
   securitySchemes:

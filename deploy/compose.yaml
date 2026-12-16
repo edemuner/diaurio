@@ -13,6 +13,8 @@ services:
       timeout: 3s
       retries: 30
   app:
+    volumes:
+      - fotos:/fotos
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -55,3 +57,4 @@ services:
       retries: 30
 volumes:
   dados:
+  fotos:

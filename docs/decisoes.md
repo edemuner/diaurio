@@ -16,6 +16,8 @@ D11. Em 15/12/2026, o solicitante definiu Conventional Commits para os próximos
 
 D12. Em 15/12/2026, o solicitante pediu o início da etapa 2, contas e família, sem ressalvas adicionais. Mantêm-se D04 e D09. A demonstração cobre duas contas no mesmo grupo, convites temporários de uso único e isolamento de outra família.
 
+D13. Em 15/12/2026, o solicitante pediu o início da etapa 3, Cães e Hoje, sem ressalvas adicionais. Mantêm-se D07 e D09. A demonstração inclui três perfis, fotos privadas, pesagens e cartões nos dois temas.
+
 ## Decisões técnicas aprovadas
 
 | ID | Escolha | Motivo e consequência |

@@ -2,7 +2,7 @@
 
 Atualizado em 15/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapa 1 verificada localmente e no GitHub Actions. Etapa 2 concluída e verificada localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapa 1 verificada localmente e no GitHub Actions. Etapas 2 e 3 verificadas localmente.
 
 ## Concluído
 
@@ -29,6 +29,14 @@ Atualizado em 15/12/2026.
 - Em 15/12/2026 passaram go vet, leitura do YAML e referências do contrato, links locais e git diff --check. Os [testes HTTP](../internal/web/app_test.go) e de [integração](../migrations/familia_test.go) com PostgreSQL e detector de corridas verificaram origem, limite de tentativas, duas contas no grupo, terceira conta isolada, autorização, expiração, reuso, aceite concorrente, saída e redefinição de senha.
 - Em 15/12/2026, `sh deploy/check.sh` terminou com código 0. O [teste Playwright](../tests/e2e/familia.cjs) passou em três contextos isolados do Chrome a 375 × 760, incluindo cadastro após abrir o link, confirmação do grupo, visibilidade dos dois responsáveis e recusa de reuso por outra conta. A validação da etapa 2 no GitHub Actions permanece pendente.
 
+## Etapa 3 • Cães e Hoje
+
+- Em 15/12/2026, conforme [D13](decisoes.md), a [migração 003](../migrations/003_caes.sql) adicionou perfis e pesagens com autoria. A tela Hoje mostra os cães por família, idade pela data local, peso mais recente e estado vazio. Veja o [guia de execução e volumes](local.md) e o [contrato HTTP](../api/openapi.yaml).
+- O [teste no Chrome](../tests/e2e/familia.cjs) passou a 375 × 760 com duas contas na mesma família e uma terceira isolada. Conferiu três cães com fotos sintéticas, cartões nos dois temas sem rolagem horizontal, bloqueio de foto e pesagem para a terceira conta, lançamento retroativo, dois envios simultâneos da mesma pesagem e conflito ao mudar o valor com a mesma chave.
+- Em 15/12/2026, `sh deploy/check.sh` terminou com código 0. Passaram inicialização, reinício, pausa e retomada do PostgreSQL e `go test -race -count=1 ./...`, incluindo [idade, peso e foto inválida](../internal/caes/caes_test.go).
+- Passaram go vet, leitura do OpenAPI, referências internas, links locais e git diff --check. A validação no GitHub Actions das etapas 2 e 3 segue pendente.
+- Limitação operacional da etapa 3. Uma falha de gravação no banco após salvar a imagem pode deixar um arquivo privado sem vínculo. Ao revisar backups, conferir os vínculos antes de remover qualquer arquivo.
+
 ## Próxima etapa
 
-Etapa 3 do [plano](plano.md). Cadastrar três cães com fotos e pesagens e conferir cartões, idade e estado vazio em tela pequena nos dois temas. Autoria, data local e reenvio dos registros de cuidados entram a partir da etapa 4.
+Etapa 4 do [plano](plano.md). Registrar uma refeição para três cães e um passeio individual. Conferir autoria no segundo celular, alerta de repetição e reenvio sem duplicação. O registro indica o que alguém informou no sistema e não comprova a realização física do cuidado.

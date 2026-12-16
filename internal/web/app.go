@@ -3,8 +3,11 @@ package web
 import (
 	"database/sql"
 	_ "embed"
+	"github.com/edemuner/diaurio/internal/caes"
 	"html/template"
+	"io"
 	"log/slog"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"sync"
@@ -15,15 +18,21 @@ import (
 
 //go:embed index.html
 var html string
-var page = template.Must(template.New("familia").Parse(html))
+var page = template.Must(template.New("familia").Funcs(template.FuncMap{"key": caes.Key}).Parse(html))
 
+type home struct {
+	familia.Group
+	Today string
+	Dogs  []caes.Dog
+}
 type view struct {
-	Groups                        []familia.Group
+	Groups                        []home
 	Signed                        bool
 	Link, Preview, Token, Message string
 }
 
 type application struct {
+	dogs     caes.Service
 	service  familia.Service
 	log      *slog.Logger
 	mu       sync.Mutex
@@ -32,11 +41,12 @@ type application struct {
 }
 
 func Application(db *sql.DB, log *slog.Logger) http.Handler {
-	a := &application{service: familia.Service{DB: db}, log: log}
+	a := &application{dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", Handler(db.PingContext, log))
 	mux.HandleFunc("GET /{$}", a.handle)
-	for _, path := range []string{"cadastro", "entrar", "sair", "familias", "convidar", "conferir", "aceitar"} {
+	mux.HandleFunc("GET /caes/{id}/foto", a.handle)
+	for _, path := range []string{"caes", "pesagens", "cadastro", "entrar", "sair", "familias", "convidar", "conferir", "aceitar"} {
 		mux.HandleFunc("POST /"+path, a.handle)
 	}
 	return http.NewCrossOriginProtection().Handler(mux)
@@ -64,10 +74,18 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Origem inválida.", 403)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 4096)
-		if r.ParseForm() != nil {
-			http.Error(w, "Dados inválidos.", 400)
-			return
+		if r.URL.Path == "/caes" {
+			r.Body = http.MaxBytesReader(w, r.Body, caes.MaxPhoto+65536)
+			if r.ParseMultipartForm(1<<20) != nil {
+				http.Error(w, caes.Invalid.Error(), 400)
+				return
+			}
+		} else {
+			r.Body = http.MaxBytesReader(w, r.Body, 4096)
+			if r.ParseForm() != nil {
+				http.Error(w, "Dados inválidos.", 400)
+				return
+			}
 		}
 	}
 	v := view{}
@@ -75,17 +93,20 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 	status := 200
 	switch err {
 	case nil:
+		if r.PathValue("id") != "" {
+			return
+		}
 		if r.Method == "POST" && v.Link == "" && v.Preview == "" && v.Message == "" {
 			http.Redirect(w, r, "/", 303)
 			return
 		}
-	case familia.Invalid:
+	case familia.Invalid, caes.Invalid:
 		status = 400
 	case familia.Unauthorized:
 		status = 401
 	case familia.Unavailable:
 		status = 404
-	case familia.Conflict:
+	case familia.Conflict, caes.Conflict:
 		status = 409
 	case familia.Busy:
 		status = 429
@@ -130,7 +151,7 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, v *view) error
 	}
 	current, err := r.Cookie(cookie.Name)
 	if err != nil {
-		if r.Method == "GET" {
+		if r.URL.Path == "/" {
 			return nil
 		}
 		return familia.Unauthorized
@@ -145,15 +166,58 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, v *view) error
 	}
 	user, err := s.User(ctx, current.Value)
 	if err != nil {
-		if err == familia.Unauthorized && r.Method == "GET" {
+		if err == familia.Unauthorized && r.URL.Path == "/" {
 			return nil
 		}
 		return err
 	}
 	v.Signed = true
+	if id := r.PathValue("id"); id != "" {
+		file, err := a.dogs.Photo(ctx, user, id)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if _, err = io.Copy(w, file); err != nil {
+			a.log.Error("falha ao enviar foto")
+		}
+		return nil
+	}
 	switch r.URL.Path {
+	case "/caes":
+		var photo multipart.File
+		if files := r.MultipartForm.File["foto"]; len(files) > 0 {
+			if len(files) != 1 || files[0].Size > caes.MaxPhoto {
+				return caes.Invalid
+			}
+			photo, err = files[0].Open()
+			if err != nil {
+				return err
+			}
+			defer photo.Close()
+		}
+		profile := caes.Profile{Breed: p("raca"), Sex: p("sexo"), Neutered: p("castrado"), Allergies: p("alergias"), Conditions: p("condicoes"), Diet: p("restricoes"), Notes: p("notas")}
+		return a.dogs.Create(ctx, user, p("familia"), p("chave"), p("nome"), p("nascimento"), profile, photo)
+	case "/pesagens":
+		return a.dogs.Weigh(ctx, user, p("cao"), p("chave"), p("data"), p("peso"))
 	case "/":
-		v.Groups, err = s.Groups(ctx, user)
+		groups, e := s.Groups(ctx, user)
+		if e != nil {
+			return e
+		}
+		for _, g := range groups {
+			today, e := caes.Today(g.Zone)
+			if e != nil {
+				return e
+			}
+			dogs, e := a.dogs.List(ctx, user, g.ID, today)
+			if e != nil {
+				return e
+			}
+			v.Groups = append(v.Groups, home{g, today, dogs})
+		}
 	case "/familias":
 		err = s.Create(ctx, user, p("nome"), p("fuso"))
 	case "/convidar":
