@@ -22,7 +22,7 @@ A aplicação recebe DATABASE_URL do Compose. Antes de servir HTTP, a única ins
 docker compose exec db psql -U diaurio -c 'TABLE goose_db_version'
 ```
 
-[GET /healthz](../api/openapi.yaml) retorna HTTP 200 com `{"status":"ok"}` ou 503 com `{"status":"unavailable"}` se a consulta ao banco falhar ou exceder dois segundos. Os logs da aplicação são JSON. A rota registra status e duração, sem parâmetros da URL. Ainda não há tela inicial.
+[GET /healthz](../api/openapi.yaml) retorna HTTP 200 com `{"status":"ok"}` ou 503 com `{"status":"unavailable"}` se a consulta ao banco falhar ou exceder dois segundos. Os logs da aplicação são JSON. A rota registra status e duração, sem parâmetros da URL. A página inicial está em [localhost](http://localhost:8080/).
 
 Para parar e preservar o volume dados, use `docker compose down`.
 
@@ -35,3 +35,35 @@ sh deploy/check.sh
 O script usa um projeto temporário, senha aleatória e porta 18081 (ajustável por PORT). Valida banco vazio, reinício, indisponibilidade e recuperação. Executa os testes Go com detector de corridas e um banco de teste separado. Ao sair remove os contêineres e volumes desse projeto. É a mesma verificação configurada no GitHub Actions.
 
 Para repetir apenas os testes no projeto local, use `docker compose run --build --rm test` e depois `docker compose --profile test down`. Fora do Compose, `go test -race ./...` pula a integração se TEST_DATABASE_URL estiver ausente. Aponte essa variável somente para um banco descartável.
+
+## Contas e família
+
+A migração 002 cria contas, sessões, famílias, membros e convites na subida. Para reproduzir em desenvolvimento, use dois perfis de navegador separados e a mesma origem `http://localhost:8080`. O navegador precisa aceitar cookies Secure em localhost. Fora do ambiente local, use HTTPS e preserve o Host no proxy. Os formulários exigem Origin da própria aplicação. O link de convite requer JavaScript.
+
+1. Cadastre Ana com um e-mail fictício e senha de 12 a 256 bytes. Entre, crie Casa Verde e confira o fuso IANA sugerido. Só o administrador ativo pode criar convites.
+2. Clique em **Criar convite**. Copie o link inteiro e abra no segundo perfil. Em uso real, compartilhe por canal privado. Qualquer pessoa com o link e uma conta elegível pode entrar. O link expira em 24 horas.
+3. Na mesma aba, cadastre João, entre, confira Casa Verde e aceite. Atualize a página de Ana. Ambos devem ver os dois nomes.
+4. Em outro perfil, crie Bia e Casa Azul. Confira que Casa Verde não aparece e que o link usado falha. O teste TestFamilias também força a expiração no banco descartável e simula dois aceites simultâneos.
+
+A sessão dura 30 dias. **Sair** revoga apenas a sessão atual. Cadastro e entrada compartilham um limite de 12 tentativas por minuto por IP no processo. Um proxy pode concentrar clientes no mesmo limite. Não há verificação de titularidade de e-mail.
+
+### Recuperação administrativa
+
+Confirme a identidade por canal privado antes de redefinir a senha. Com o Compose em execução e COMPOSE_FILE definido, use Bash e substitua o endereço fictício. O comando lê uma linha pela entrada padrão e revoga todas as sessões da conta na mesma transação.
+
+```bash
+read -rs -p 'Nova senha: ' nova_senha
+printf '\n'
+printf '%s\n' "$nova_senha" | docker compose exec -T app diaurio redefinir-senha ana@example.org
+unset nova_senha
+```
+
+### Teste no navegador
+
+Com Node.js 24, Google Chrome e a aplicação em um ambiente descartável, execute na raiz do projeto. O [teste de família](../tests/e2e/familia.cjs) cria três contas fictícias em perfis separados e mantém os registros no banco escolhido. Para outra porta, ajuste BASE_URL.
+
+```sh
+deps=$(mktemp -d)
+npm install --prefix "$deps" --ignore-scripts playwright-core@1.66.0
+NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/familia.cjs
+```

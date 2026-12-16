@@ -14,6 +14,8 @@ D10. Em 15/12/2026, o solicitante pediu o início da etapa 1 (Fundação), sem r
 
 D11. Em 15/12/2026, o solicitante definiu Conventional Commits para os próximos commits do projeto. A convenção facilita a leitura do histórico por tipo de alteração. Os commits anteriores permanecem intactos. Veja os exemplos em [AGENTS.md](../AGENTS.md).
 
+D12. Em 15/12/2026, o solicitante pediu o início da etapa 2, contas e família, sem ressalvas adicionais. Mantêm-se D04 e D09. A demonstração cobre duas contas no mesmo grupo, convites temporários de uso único e isolamento de outra família.
+
 ## Decisões técnicas aprovadas
 
 | ID | Escolha | Motivo e consequência |

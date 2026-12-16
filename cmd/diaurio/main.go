@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -10,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/web"
 	"github.com/edemuner/diaurio/migrations"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -44,9 +47,20 @@ func run(log *slog.Logger) string {
 		return "falha nas migrações"
 	}
 	log.Info("migrações aplicadas")
+	if len(os.Args) > 1 {
+		if len(os.Args) != 3 || os.Args[1] != "redefinir-senha" {
+			return "uso: diaurio redefinir-senha EMAIL"
+		}
+		scanner := bufio.NewScanner(io.LimitReader(os.Stdin, 1024))
+		if !scanner.Scan() || (familia.Service{DB: db}).Reset(ctx, os.Args[2], scanner.Text()) != nil {
+			return "falha ao redefinir senha"
+		}
+		log.Info("senha alterada e sessões encerradas")
+		return ""
+	}
 	server := &http.Server{
-		Addr: ":8080", Handler: web.Handler(db.PingContext, log),
-		ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second,
+		Addr: ":8080", Handler: web.Application(db, log),
+		ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second,
 		IdleTimeout: time.Minute, ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelError),
 	}
 	done := make(chan error, 1)

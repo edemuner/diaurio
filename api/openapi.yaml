@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.1.0
+  version: 0.2.0
 paths:
   /healthz:
     get:
@@ -30,3 +30,125 @@ paths:
                   status:
                     type: string
                     enum: [unavailable]
+  /:
+    get:
+      summary: Exibe entrada ou famílias e responsáveis ativos da conta
+      security: [{}, {sessao: []}]
+      responses:
+        '200': {description: Página HTML}
+        '503': {$ref: '#/components/responses/Falha'}
+  /cadastro:
+    post:
+      summary: Cria conta sem iniciar sessão
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [nome, email, senha]
+              properties:
+                nome: {type: string}
+                email: {type: string, format: email}
+                senha: {type: string, format: password, description: De 12 a 256 bytes}
+      responses:
+        '200': {description: Conta criada}
+        '409': {description: Conta duplicada}
+        '429': {description: Limite de tentativas}
+        default: {$ref: '#/components/responses/Erro'}
+  /entrar:
+    post:
+      summary: Inicia sessão por cookie Secure HttpOnly SameSite=Lax
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [email, senha]
+              properties:
+                email: {type: string, format: email}
+                senha: {type: string, format: password}
+      responses:
+        '303': {$ref: '#/components/responses/Inicio'}
+        '429': {description: Limite de tentativas}
+        default: {$ref: '#/components/responses/Erro'}
+  /sair:
+    post:
+      summary: Revoga a sessão atual
+      security: [{sessao: []}]
+      responses:
+        '303': {$ref: '#/components/responses/Inicio'}
+        default: {$ref: '#/components/responses/Erro'}
+  /familias:
+    post:
+      summary: Cria família com o usuário como administrador
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [nome, fuso]
+              properties:
+                nome: {type: string}
+                fuso: {type: string, example: America/Sao_Paulo}
+      responses:
+        '303': {$ref: '#/components/responses/Inicio'}
+        default: {$ref: '#/components/responses/Erro'}
+  /convidar:
+    post:
+      summary: Gera convite de uso único como administrador ativo
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [familia]
+              properties:
+                familia: {type: string, format: uuid}
+      responses:
+        '200': {description: Página com link válido por 24 horas}
+        default: {$ref: '#/components/responses/Erro'}
+  /conferir:
+    post:
+      summary: Exibe nome do grupo antes do aceite
+      security: [{sessao: []}]
+      requestBody: {$ref: '#/components/requestBodies/Convite'}
+      responses:
+        '200': {description: Página de confirmação}
+        default: {$ref: '#/components/responses/Erro'}
+  /aceitar:
+    post:
+      summary: Consome convite e inclui responsável
+      security: [{sessao: []}]
+      requestBody: {$ref: '#/components/requestBodies/Convite'}
+      responses:
+        '303': {$ref: '#/components/responses/Inicio'}
+        default: {$ref: '#/components/responses/Erro'}
+components:
+  securitySchemes:
+    sessao:
+      type: apiKey
+      in: cookie
+      name: __Host-diaurio
+  requestBodies:
+    Convite:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            required: [convite]
+            properties:
+              convite: {type: string, description: Código privado do fragmento do link}
+  responses:
+    Inicio:
+      description: Redirecionamento para /
+    Falha:
+      description: Serviço indisponível
+    Erro:
+      description: Dados inválidos (400), autenticação inválida (401), origem recusada (403), grupo ou convite indisponível (404) ou falha interna (503)

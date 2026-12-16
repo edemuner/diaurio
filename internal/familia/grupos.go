@@ -1,0 +1,118 @@
+package familia
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"strings"
+	"time"
+	_ "time/tzdata"
+)
+
+type Group struct {
+	ID, Name, Zone string
+	Admin          bool
+	Members        []string
+}
+
+func (s Service) Create(ctx context.Context, user, name, zone string) error {
+	name = strings.TrimSpace(name)
+	if !validName(name) || zone == "" || zone == "Local" || len(zone) > 100 {
+		return Invalid
+	}
+	if _, err := time.LoadLocation(zone); err != nil {
+		return Invalid
+	}
+	_, err := s.DB.ExecContext(ctx, `WITH nova AS (
+ INSERT INTO app.familias(nome,fuso) VALUES($1,$2) RETURNING id)
+ INSERT INTO app.membros(familia_id,usuario_id,administrador) SELECT id,$3,true FROM nova`, name, zone, user)
+	return err
+}
+
+func (s Service) Groups(ctx context.Context, user string) ([]Group, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT f.id,f.nome,f.fuso,m.administrador,u.nome
+ FROM app.membros m JOIN app.familias f ON f.id=m.familia_id
+ JOIN app.membros outro ON outro.familia_id=f.id AND outro.ativo
+ JOIN app.usuarios u ON u.id=outro.usuario_id
+ WHERE m.usuario_id=$1 AND m.ativo ORDER BY f.nome,f.id,u.nome`, user)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var groups []Group
+	for rows.Next() {
+		var g Group
+		var member string
+		if err := rows.Scan(&g.ID, &g.Name, &g.Zone, &g.Admin, &member); err != nil {
+			return nil, err
+		}
+		if len(groups) == 0 || groups[len(groups)-1].ID != g.ID {
+			groups = append(groups, g)
+		}
+		last := &groups[len(groups)-1]
+		last.Members = append(last.Members, member)
+	}
+	return groups, rows.Err()
+}
+
+func (s Service) Invite(ctx context.Context, user, group string) (string, error) {
+	token := rand.Text()
+	result, err := s.DB.ExecContext(ctx, `INSERT INTO app.convites(token_hash,familia_id,criado_por)
+ SELECT $1,familia_id,usuario_id FROM app.membros
+ WHERE familia_id::text=$2 AND usuario_id=$3 AND ativo AND administrador`, digest(token), group, user)
+	if err != nil {
+		return "", err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return "", Unavailable
+	}
+	return token, nil
+}
+
+const eligible = ` FROM app.convites c
+ JOIN app.membros autor ON autor.familia_id=c.familia_id AND autor.usuario_id=c.criado_por
+ JOIN app.familias f ON f.id=c.familia_id
+ WHERE c.token_hash=$1 AND c.aceito_em IS NULL AND c.expira>clock_timestamp()
+ AND autor.ativo AND autor.administrador AND NOT EXISTS (
+ SELECT 1 FROM app.membros m WHERE m.familia_id=c.familia_id AND m.usuario_id=$2)`
+
+func (s Service) Preview(ctx context.Context, user, token string) (string, error) {
+	var name string
+	err := s.DB.QueryRowContext(ctx, "SELECT f.nome"+eligible, digest(token), user).Scan(&name)
+	if err == sql.ErrNoRows {
+		return "", Unavailable
+	}
+	return name, err
+}
+
+func (s Service) Accept(ctx context.Context, user, token string) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var group string
+	err = tx.QueryRowContext(ctx, "SELECT f.id"+eligible+" FOR UPDATE OF c", digest(token), user).Scan(&group)
+	if err == sql.ErrNoRows {
+		return Unavailable
+	}
+	if err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `INSERT INTO app.membros(familia_id,usuario_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, group, user)
+	if err != nil {
+		return err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return Unavailable
+	}
+	result, err = tx.ExecContext(ctx, `UPDATE app.convites SET aceito_por=$2,aceito_em=clock_timestamp()
+ WHERE token_hash=$1 AND expira>clock_timestamp() AND aceito_em IS NULL`, digest(token), user)
+	if err != nil {
+		return err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return Unavailable
+	}
+	return tx.Commit()
+}

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Família · DiÁUrio</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff;--ink:#183b34;--accent:#146652;background:#eff5ef;color:var(--ink);font:17px/1.5 system-ui}
+@media(prefers-color-scheme:dark){:root{--paper:#18352e;--ink:#f3faf4;--accent:#206f5d;background:#10231f}}
+body{max-width:32rem;margin:auto;padding:1rem}header{display:flex;align-items:center;justify-content:space-between}
+section,[role=status]{padding:1.2rem;margin:1rem 0;background:var(--paper);border-radius:1rem}
+h1,h2{margin:0;font-size:1.35rem}label{display:block;margin:.7rem 0}
+input,button{font:inherit;box-sizing:border-box;padding:.65rem;border:1px solid #79928c;border-radius:.6rem}
+input{width:100%;display:block}button{background:var(--accent);color:white;font-weight:bold;cursor:pointer}a{color:inherit}body{overflow-wrap:anywhere}
+</style>
+<header><h1><a href="/">DiÁUrio</a></h1>{{if .Signed}}<form method="post" action="/sair"><button>Sair</button></form>{{end}}</header>
+<main>
+{{if .Message}}<p role="status">{{.Message}}</p>{{end}}
+{{if .Signed}}
+{{if .Link}}
+<section><h2>Convite criado</h2><p>Compartilhe em privado. O link vale por 24 horas e só pode ser usado uma vez.</p>
+<label>Link do convite<input readonly id="link" value="{{.Link}}" onclick="this.select()"></label>
+<script>const field=document.getElementById('link');field.value=location.origin+'/#'+field.value</script></section>
+{{else if .Preview}}
+<section><h2>Entrar em {{.Preview}}?</h2><p>Seu nome ficará visível para os outros responsáveis.</p>
+<form method="post" action="/aceitar"><input type="hidden" name="convite" value="{{.Token}}"><button>Aceitar convite</button></form></section>
+{{else if not .Message}}
+{{range .Groups}}
+<section><h2>{{.Name}}</h2><small>{{.Zone}}</small><p>Responsáveis</p>
+<ul>{{range .Members}}<li>{{.}}</li>{{end}}</ul>
+{{if .Admin}}<form method="post" action="/convidar"><input type="hidden" name="familia" value="{{.ID}}"><button>Criar convite</button></form>{{end}}</section>
+{{else}}<p>Você ainda não participa de uma família.</p>{{end}}
+<section><h2>Nova família</h2>
+<form method="post" action="/familias"><label>Nome da família<input required name="nome"></label>
+<label>Fuso horário<input required name="fuso" value="America/Sao_Paulo"></label><button>Criar família</button></form></section>
+{{end}}
+{{if or .Link .Message .Preview}}<a href="/">Voltar às famílias</a>{{end}}
+<form hidden id="check" action="/conferir" method="post"><input name="convite"></form>
+<script>
+const invitation=location.hash.slice(1)||sessionStorage.getItem('convite')
+if(invitation){
+ sessionStorage.removeItem('convite')
+ history.replaceState(null,'','/')
+ const form=document.getElementById('check')
+ form.elements.convite.value=invitation
+ form.submit()
+}
+</script>
+{{else}}
+<p id="notice" hidden>Entre ou crie sua conta para conferir o convite.</p>
+<script>
+if(location.hash){sessionStorage.setItem('convite',location.hash.slice(1));history.replaceState(null,'','/')}
+document.getElementById('notice').hidden=!sessionStorage.getItem('convite')
+</script>
+<section><h2>Entrar</h2><form method="post" action="/entrar">
+<label>E-mail<input required type="email" name="email" autocomplete="username"></label>
+<label>Senha<input required type="password" name="senha" autocomplete="current-password"></label><button>Entrar</button></form></section>
+<section><h2>Primeiro acesso</h2><form method="post" action="/cadastro">
+<label>Seu nome<input required name="nome" autocomplete="name"></label>
+<label>E-mail<input required type="email" name="email" autocomplete="username"></label>
+<label>Senha (12 a 256 bytes)<input required type="password" name="senha" autocomplete="new-password"></label><button>Criar conta</button></form></section>
+{{end}}
+</main></html>
