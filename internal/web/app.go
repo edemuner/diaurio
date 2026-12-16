@@ -26,6 +26,7 @@ type home struct {
 	Dogs  []caes.Dog
 }
 type view struct {
+	SignupName, SignupEmail       string
 	Groups                        []home
 	Signed                        bool
 	Link, Preview, Token, Message string
@@ -100,6 +101,9 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/", 303)
 			return
 		}
+	case familia.InvalidName, familia.InvalidEmail, familia.InvalidPassword:
+		v.SignupName, v.SignupEmail = r.PostForm.Get("nome"), r.PostForm.Get("email")
+		status = 400
 	case familia.Invalid, caes.Invalid:
 		status = 400
 	case familia.Unauthorized:

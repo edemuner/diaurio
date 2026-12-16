@@ -16,11 +16,14 @@ import (
 type Service struct{ DB *sql.DB }
 
 var (
-	Invalid      = errors.New("Confira os dados informados.")
-	Unauthorized = errors.New("Entre novamente ou confira seu e-mail e senha.")
-	Conflict     = errors.New("Não foi possível cadastrar essa conta.")
-	Unavailable  = errors.New("Grupo ou convite indisponível.")
-	Busy         = errors.New("Muitas tentativas. Aguarde um minuto.")
+	InvalidName     = errors.New("Informe seu nome com até 100 bytes.")
+	InvalidEmail    = errors.New("Informe um e-mail válido com até 254 bytes.")
+	InvalidPassword = errors.New("Use uma senha de 12 a 256 bytes. Letras sem acento e números ocupam 1 byte cada.")
+	Invalid         = errors.New("Confira os dados informados.")
+	Unauthorized    = errors.New("Entre novamente ou confira seu e-mail e senha.")
+	Conflict        = errors.New("Não foi possível cadastrar essa conta.")
+	Unavailable     = errors.New("Grupo ou convite indisponível.")
+	Busy            = errors.New("Muitas tentativas. Aguarde um minuto.")
 )
 
 func digest(token string) []byte {
@@ -44,7 +47,7 @@ func derive(password string, salt []byte) ([]byte, error) {
 func validName(name string) bool { return name != "" && len(name) <= 100 }
 func newPassword(password string) ([]byte, []byte, error) {
 	if len(password) < 12 || len(password) > 256 {
-		return nil, nil, Invalid
+		return nil, nil, InvalidPassword
 	}
 	salt := make([]byte, 16)
 	rand.Read(salt)
@@ -56,8 +59,11 @@ func (s Service) Register(ctx context.Context, name, email, password string) err
 	name = strings.TrimSpace(name)
 	email = strings.ToLower(strings.TrimSpace(email))
 	addr, err := mail.ParseAddress(email)
-	if !validName(name) || len(email) > 254 || err != nil || addr.Address != email {
-		return Invalid
+	if !validName(name) {
+		return InvalidName
+	}
+	if len(email) > 254 || err != nil || addr.Address != email {
+		return InvalidEmail
 	}
 	salt, hash, err := newPassword(password)
 	if err != nil {
