@@ -110,6 +110,107 @@ async function account(browser, name, link = base) {
   return page
 }
 
+async function routine(ana, joao, bia, group) {
+  const open = page => page.getByRole('dialog')
+  const card = (page, index) => page.locator('article').nth(index)
+  const refresh = async page => {
+    await Promise.all([page.waitForResponse(base + '/hoje'), page.getByText('DiÁUrio').click()])
+    await page.waitForFunction(() => !document.querySelector('main').hasAttribute('aria-busy'))
+  }
+  const save = page => open(page).getByText('Registrar agora').click()
+  const close = page => open(page).getByText('Fechar').click()
+  const history = (page, i) => card(page, i).getByText('Histórico').click()
+  const meals = [100, 120, 135]
+  await ana.getByText('Registrar para vários').click()
+  const form = open(ana).locator('form')
+  for (const [i, dog] of group.caes.entries()) {
+    await form.getByLabel('Porção de ' + dog.nome).fill(String(i ? meals[i] : 0))
+  }
+  await form.getByLabel('Notas').fill('Teste <refeição>')
+  await save(ana)
+  await checkField(ana, form, 'gramas_0', 'Informe a porção')
+  await form.getByLabel('Porção de Mel').fill('100')
+  let lost
+  await ana.route('**/atividades', async route => {
+    const saved = await route.fetch()
+    assert.equal(saved.status(), 200)
+    lost = await saved.json()
+    await route.abort()
+  }, { times: 1 })
+  await save(ana)
+  await form.getByRole('alert').filter({ hasText: 'conexão' }).waitFor()
+  const [retry] = await Promise.all([ana.waitForResponse(base + '/atividades'), save(ana)])
+  assert.deepEqual(await retry.json(), lost)
+  await ana.getByText('Refeição registrada.').waitFor()
+  await refresh(joao)
+  for (const [i, grams] of meals.entries()) {
+    await card(joao, i).getByText('Ana · ' + grams + ' g').waitFor()
+  }
+  await card(joao, 0).getByRole('button', {name: 'Passeio'}).click()
+  await save(joao)
+  await joao.getByText('Passeio registrado.').waitFor()
+  await refresh(ana)
+  await history(ana, 0)
+  await open(ana).getByText('Teste <refeição>').waitFor()
+  const rows = open(ana).locator('li')
+  assert.equal(await rows.count(), 2)
+  assert.match(await rows.first().innerText(), /Passeio.*\d{2}\/\d{2}\/\d{4} às \d{2}:\d{2} · João/s)
+  assert.match(await rows.last().innerText(), /Ana · 100 g/)
+  await close(ana)
+  const url = base + '/atividades?cao=' + group.caes[0].id
+  assert.equal((await bia.request.get(url)).status(), 404)
+  assert.equal((await bia.request.post(base + '/atividades', {
+    headers: { Origin: base }, data: {
+      tipo: 'passeio', familia: group.id, chave: randomUUID().replaceAll('-', ''), caes: [{ cao: group.caes[0].id }]
+    }
+  })).status(), 404)
+
+  await card(joao, 0).getByRole('button', {name: 'Refeição'}).click()
+  await open(joao).getByLabel('Porção de Mel').fill('40')
+  await save(joao)
+  const warning = open(joao).locator('.warning')
+  await warning.waitFor()
+  assert.match(await warning.innerText(), /30 minutos.*Mel.*Ana · 100 g/s)
+  assert.equal(await warning.evaluate(el => document.activeElement === el), true)
+  assert.equal((await (await ana.request.get(url)).json()).atividades.length, 2)
+  for (const colorScheme of ['light', 'dark']) {
+    await joao.emulateMedia({ colorScheme })
+    assert.ok(await open(joao).evaluate(panel => panel.scrollWidth <= panel.clientWidth &&
+      document.documentElement.scrollWidth <= innerWidth))
+    if (process.env.SCREENSHOT_DIR) {
+      await joao.screenshot({ path: process.env.SCREENSHOT_DIR + '/rotina-' + colorScheme + '.png' })
+    }
+  }
+  // Enquanto João revisa, Ana registra outra refeição para o mesmo cão.
+  await card(ana, 0).getByRole('button', {name: 'Refeição'}).click()
+  await open(ana).getByLabel('Porção de Mel').fill('25')
+  await save(ana)
+  await open(ana).getByLabel(/Conferi/).check()
+  await save(ana)
+  await open(ana).waitFor({ state: 'hidden' })
+  await open(joao).getByLabel(/Conferi/).check()
+  await save(joao)
+  await warning.filter({ hasText: 'Ana · 25 g' }).waitFor()
+  assert.equal(await open(joao).getByLabel(/Conferi/).isChecked(), false)
+  await open(joao).getByLabel(/Conferi/).check()
+  await save(joao)
+  await joao.getByText('Refeição registrada.').waitFor()
+  await history(ana, 0)
+  await rows.first().getByText(/João · 40 g/).waitFor()
+  assert.equal(await rows.count(), 4)
+  await close(ana)
+  await ana.getByText('Registrar para vários').click()
+  await form.getByLabel('Atividade').selectOption('passeio')
+  await form.getByRole('checkbox', {name: 'Mel'}).uncheck()
+  await save(ana)
+  await ana.getByText('Passeio registrado.').waitFor()
+  assert.equal((await (await ana.request.get(url)).json()).atividades.length, 4)
+  for (const i of [1, 2]) {
+    await card(ana, i).locator('.latest div').filter({hasText: /Passeio.*Ana/}).waitFor()
+  }
+  console.log('Refeição, porções, alerta, reenvio, passeios e histórico compartilhado verificados.')
+}
+
 async function test() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
@@ -248,6 +349,7 @@ async function test() {
       assert.ok(await joao.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         [...document.images].every(img => img.naturalWidth > 0)))
     }
+    await routine(ana, joao, bia, familias[0])
     await joao.getByText('Sair').click()
     await joao.getByText('Primeiro acesso').waitFor()
     assert.equal((await joao.request.get(base + photo)).status(), 401)

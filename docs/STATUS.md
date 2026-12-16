@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2 e 3.3 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2 e 3.3 verificadas localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 4 verificadas localmente.
 
 ## Concluído
 
@@ -72,6 +72,14 @@ Atualizado em 16/12/2026.
 - Passaram `go vet ./...`, os [testes HTTP](../internal/web/app_test.go) e a integração com PostgreSQL e detector de corridas em `sh deploy/check.sh`. O teste de saúde obteve 200, 503 e 200 ao pausar e retomar o banco. Conferimos o OpenAPI, amostras de respostas 200, 400, 401, 403 e 415, os links locais e `git diff --check`.
 - A [execução 49788580921](https://github.com/edemuner/diaurio/actions/runs/49788580921) do GitHub Actions passou no commit `b6588ed` com o mesmo script de integração.
 
+## Etapa 4 • Rotina e histórico
+
+- Em 16/12/2026, conforme [D22](decisoes.md), a [migração 004](../migrations/004_rotina.sql) adicionou operações e atividades. Hoje exibe a última refeição e o último passeio por cão, com hora local e autoria. O cartão abre o histórico em páginas de 20 registros. Veja o [guia de atualização e demonstração](local.md) e o [contrato HTTP](../api/openapi.yaml).
+- O [Playwright](../tests/e2e/familia.cjs) passou no Chrome a 375 × 760. Ana registrou três porções diferentes e reenviou após perder a resposta. João viu a autoria no segundo contexto e registrou um passeio individual. Conferimos as notas, a seleção parcial para passeio em grupo, o bloqueio de outra família e o aviso de refeição recente nos dois temas. Uma nova refeição durante a revisão exigiu nova confirmação.
+- Os [testes com PostgreSQL](../migrations/rotina_test.go) confirmaram o reenvio simultâneo, o conflito ao alterar dados da mesma chave, a disputa entre dois responsáveis, a janela de 30 minutos, a paginação e a recusa de leitura após desativar o membro. Uma falha induzida na segunda inserção desfez a primeira e liberou a chave.
+- Passaram os [testes de validação](../internal/rotina/rotina_test.go), `go vet ./...`, `sh deploy/check.sh` com detector de corridas e saúde 200, 503 e 200, os links locais e `git diff --check`. Conferimos o OpenAPI e respostas 200, 400, 401, 404 e 409. Com uma conta em duas famílias, o mesmo teste exibiu 17/12 em Pacific/Kiritimati e 16/12 em Pacific/Pago_Pago. O servidor recusou um lote misturando cães das duas famílias.
+- O instante é o da gravação no servidor. O registro não comprova a realização física do cuidado. No outro aparelho, toque em **DiÁUrio** para atualizar Hoje ou abra **Histórico**. Sincronização automática e avisos seguem na etapa 7.
+
 ## Próxima etapa
 
-**4 — Rotina e histórico.** Registrar uma refeição para três cães e um passeio individual. Conferir autoria no segundo celular, alerta de repetição e reenvio sem duplicação. O registro indica o que alguém informou no sistema e não comprova a realização física do cuidado.
+**5 — Agenda.** Criar uma tarefa recorrente, atribuir a um responsável, adiar e concluir. Reiniciar o servidor sem duplicar ocorrências e conferir a virada do dia no fuso da família.

@@ -13,6 +13,7 @@ import (
 
 	"github.com/edemuner/diaurio/internal/caes"
 	"github.com/edemuner/diaurio/internal/familia"
+	"github.com/edemuner/diaurio/internal/rotina"
 )
 
 //go:embed index.html
@@ -23,6 +24,7 @@ var script string
 
 type application struct {
 	dogs     caes.Service
+	routine  rotina.Service
 	service  familia.Service
 	log      *slog.Logger
 	mu       sync.Mutex
@@ -34,7 +36,7 @@ func Application(db *sql.DB, log *slog.Logger) http.Handler {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	a := &application{dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
+	a := &application{routine: rotina.Service{DB: db}, dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health(db.PingContext))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -48,6 +50,8 @@ func Application(db *sql.DB, log *slog.Logger) http.Handler {
 		io.WriteString(w, script)
 	})
 	mux.HandleFunc("GET /hoje", a.handle)
+	mux.HandleFunc("GET /atividades", a.handle)
+	mux.HandleFunc("POST /atividades", a.handle)
 	mux.HandleFunc("GET /caes/{id}/foto", a.handle)
 	for _, path := range []string{"caes", "pesagens", "cadastro", "entrar", "sair", "familias", "convidar", "conferir", "aceitar"} {
 		mux.HandleFunc("POST /"+path, a.handle)
@@ -77,11 +81,13 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			denyOrigin(w, r)
 			return
 		}
-		var err error
-		fields, err = readFields(w, r)
-		if err != nil {
-			a.failure(w, r, err)
-			return
+		if r.URL.Path != "/atividades" {
+			var err error
+			fields, err = readFields(w, r)
+			if err != nil {
+				a.failure(w, r, err)
+				return
+			}
 		}
 	}
 	data, err := a.run(w, r, fields)
@@ -151,6 +157,16 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 		return nil, nil
 	}
 	switch r.URL.Path {
+	case "/atividades":
+		if r.Method != http.MethodPost {
+			q := r.URL.Query()
+			return a.routine.History(ctx, user, q.Get("cao"), q.Get("antes"))
+		}
+		var batch rotina.Request
+		if err := readObject(w, r, 128<<10, &batch); err != nil {
+			return nil, err
+		}
+		return a.routine.Register(ctx, user, batch)
 	case "/caes":
 		var photo multipart.File
 		if r.MultipartForm != nil {

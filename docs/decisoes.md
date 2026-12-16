@@ -34,6 +34,8 @@ D20. Em 16/12/2026, o solicitante pediu que o tamanho da senha fosse informado e
 
 D21. Em 16/12/2026, o solicitante pediu o início da etapa 3.3 conforme D17, sem ressalvas adicionais. O escopo inclui os fluxos de contas, famílias, convites, Hoje, perfis, fotos e pesagens, com os avisos da etapa 3.2 e a correlação de logs da etapa 3.1.
 
+D22. Em 16/12/2026, o solicitante pediu o início da etapa 4, Rotina e histórico, sem ressalvas adicionais. Conforme D09 e D17, a entrega cobre refeições e passeios avulsos, seleção de um ou vários cães, porções individuais, notas, autoria, histórico, alerta de refeição recente e reenvio seguro. Agenda, medicamentos e avisos automáticos seguem nas etapas 5 a 7.
+
 ## Decisões técnicas aprovadas
 
 | ID | Escolha | Motivo e consequência |

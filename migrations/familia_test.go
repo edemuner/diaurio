@@ -35,10 +35,10 @@ func TestFamilias(t *testing.T) {
 	}
 	h := web.Application(db, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	type fields = map[string]string
-	request := func(cookie *http.Cookie, path string, data fields) *httptest.ResponseRecorder {
+	request := func(cookie *http.Cookie, path string, data any) *httptest.ResponseRecorder {
 		method := "POST"
 		var body io.Reader
-		if path == "/hoje" {
+		if path == "/hoje" || strings.HasPrefix(path, "/atividades?") {
 			method = "GET"
 		} else {
 			content, _ := json.Marshal(data)
@@ -165,12 +165,16 @@ func TestFamilias(t *testing.T) {
 	if !strings.Contains(home(ana), "8,125") || strings.Contains(home(bia), id) {
 		t.Fatal("visibilidade incorreta da pesagem")
 	}
+	t.Run("Rotina", func(t *testing.T) {
+		testRoutine(t, db, request, g.ID, id, ana, joao, bia)
+	})
 	if _, err := db.Exec("UPDATE app.membros SET ativo=false WHERE familia_id=$1 AND NOT administrador", g.ID); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(home(joao), "Casa Verde") {
 		t.Fatal("acesso inativo")
 	}
+	check(request(joao, "/atividades?cao="+id, nil), 404)
 	check(request(joao, "/sair", fields{}), 200)
 	check(request(joao, "/convidar", group), 401)
 	s := familia.Service{DB: db}

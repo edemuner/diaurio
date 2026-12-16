@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/edemuner/diaurio/internal/caes"
+	"github.com/edemuner/diaurio/internal/rotina"
 )
 
 type home struct {
@@ -23,20 +24,21 @@ type group struct {
 
 // O formato público é independente do JSON de perfil persistido no banco.
 type dog struct {
-	ID         string `json:"id"`
-	Name       string `json:"nome"`
-	Photo      bool   `json:"foto"`
-	Birth      string `json:"nascimento"`
-	Age        string `json:"idade"`
-	Weight     string `json:"peso"`
-	Measured   string `json:"data"`
-	Breed      string `json:"raca"`
-	Sex        string `json:"sexo"`
-	Neutered   string `json:"castrado"`
-	Allergies  string `json:"alergias"`
-	Conditions string `json:"condicoes"`
-	Diet       string `json:"restricoes"`
-	Notes      string `json:"notas"`
+	Latest     []rotina.Activity `json:"ultimas"`
+	ID         string            `json:"id"`
+	Name       string            `json:"nome"`
+	Photo      bool              `json:"foto"`
+	Birth      string            `json:"nascimento"`
+	Age        string            `json:"idade"`
+	Weight     string            `json:"peso"`
+	Measured   string            `json:"data"`
+	Breed      string            `json:"raca"`
+	Sex        string            `json:"sexo"`
+	Neutered   string            `json:"castrado"`
+	Allergies  string            `json:"alergias"`
+	Conditions string            `json:"condicoes"`
+	Diet       string            `json:"restricoes"`
+	Notes      string            `json:"notas"`
 }
 
 func guest() home { return home{Groups: []group{}} }
@@ -56,10 +58,14 @@ func (a *application) loadHome(ctx context.Context, user string) (home, error) {
 		if err != nil {
 			return home{}, err
 		}
+		latest, err := a.routine.Latest(ctx, user, g.ID, g.Zone)
+		if err != nil {
+			return home{}, err
+		}
 		h := group{ID: g.ID, Name: g.Name, Zone: g.Zone, Today: today, Admin: g.Admin, Members: g.Members, Dogs: make([]dog, 0, len(dogs))}
 		for _, d := range dogs {
 			h.Dogs = append(h.Dogs, dog{
-				ID: d.ID, Name: d.Name, Photo: d.Photo, Birth: d.Birth, Age: d.Age, Weight: d.Weight, Measured: d.Measured,
+				Latest: append([]rotina.Activity{}, latest[d.ID]...), ID: d.ID, Name: d.Name, Photo: d.Photo, Birth: d.Birth, Age: d.Age, Weight: d.Weight, Measured: d.Measured,
 				Breed: d.Breed, Sex: d.Sex, Neutered: d.Neutered, Allergies: d.Allergies, Conditions: d.Conditions, Diet: d.Diet, Notes: d.Notes,
 			})
 		}

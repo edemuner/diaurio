@@ -109,6 +109,18 @@ Entre em uma família e abra **Cadastrar cão**. Só o nome é obrigatório. Fot
 
 O teste no navegador acima também cadastra três cães com imagens sintéticas, registra pesagens e verifica os cartões nos temas claro e escuro. Simula a perda da resposta após salvar uma pesagem e uma falha na consulta de Hoje. Confere o reenvio, a saída e a permanência no mesmo documento nos três contextos. A preferência acompanha o sistema.
 
+## Etapa 4 • Rotina e histórico
+
+Com COMPOSE_FILE definido, execute `docker compose up --build --wait` e reabra a página nas abas antigas. A [migração 004](../migrations/004_rotina.sql) cria operações e atividades no volume do banco. Preserve os volumes existentes. A nova versão do [contrato HTTP](../api/openapi.yaml) adiciona `ultimas` a cada cartão e aceita uma lista de cães em `POST /atividades`.
+
+1. Na conta de Ana, em Hoje, escolha **Registrar para vários**. A opção aparece a partir do segundo cão. Confira a seleção, o último registro exibido e a porção de cada cão em gramas inteiras. Experimente 100 g para Mel, 120 g para Lua e 135 g para Bento. As notas opcionais valem para todo o lote. Toque em **Registrar agora**.
+2. Na conta de João, toque em **DiÁUrio** para atualizar Hoje. Confira a hora, Ana e a porção nos três cartões. No cartão de Mel, toque em **Passeio** e **Registrar agora**. Para passear com vários cães, escolha **Registrar para vários**, mude **Atividade** para **Passeio** e desmarque quem ficou em casa.
+3. Abra **Histórico** no cartão de Mel em qualquer conta. Cada abertura consulta o servidor. Os registros aparecem do mais recente ao mais antigo, em páginas de 20. Confira o passeio de João, a refeição de Ana e as notas. Hoje mostra o último registro de cada tipo, com a data quando for de outro dia. A hora é a do registro no servidor, exibida no fuso da família.
+4. Tente registrar outra refeição para Mel em até 30 minutos. O aviso mostra quem registrou, quando e quantos gramas. O lote inteiro fica sem gravação. Para cancelar, toque em **Fechar**. Se for outra refeição, marque a confirmação e envie novamente. Uma refeição mais recente exige nova revisão. A janela atravessa a meia-noite. Passeios independentes não têm esse alerta.
+5. Se a resposta se perder, confira o histórico no outro aparelho ou repita o envio sem alterar nem fechar o formulário. A mesma chave e os mesmos dados recuperam o resultado. Fechar o formulário e abrir outro cria uma nova chave. Não há fila offline.
+
+O registro indica o que o responsável informou no sistema. Ele não comprova que o cuidado aconteceu. Até a etapa de sincronização, atualize Hoje manualmente para ver alterações de outro aparelho.
+
 ## Investigar uma requisição
 
 Com o app em execução, acompanhe os eventos JSON na raiz do projeto.

@@ -85,7 +85,176 @@ function key() {
   return crypto.randomUUID().replaceAll('-', '')
 }
 
-function dogCard(dog, today) {
+const kinds = {refeicao: 'Refeição', passeio: 'Passeio'}
+
+// O servidor inclui o deslocamento do fuso da família em cada instante.
+function describe(activity, today) {
+  if (!activity) return 'Sem registro'
+  const day = activity.instante.slice(0, 10)
+  const date = day === today ? 'Hoje' : day.split('-').reverse().join('/')
+  const grams = activity.gramas ? ' · ' + activity.gramas + ' g' : ''
+  return date + ' às ' + activity.instante.slice(11, 16) + ' · ' + activity.autor + grams
+}
+
+function panel(title) {
+  const dialog = clone('panel').firstElementChild
+  dialog.querySelector('h2').textContent = title
+  dialog.querySelector('button').onclick = () => dialog.close()
+  dialog.oncancel = event => {
+    if (main.hasAttribute('aria-busy')) event.preventDefault()
+  }
+  dialog.onclose = () => dialog.remove()
+  main.append(dialog)
+  dialog.showModal()
+  dialog.querySelector('h2').focus()
+  return dialog
+}
+
+async function historyPanel(dog) {
+  const dialog = panel('Histórico de ' + dog.nome)
+  const list = element('ol', '')
+  list.className = 'entries'
+  const more = element('button', 'Carregar anteriores')
+  dialog.append(list, more)
+  let before = ''
+  async function load() {
+    dialog.querySelector('.error')?.remove()
+    more.textContent = 'Carregando…'
+    try {
+      const page = await api('/atividades?' + new URLSearchParams({cao: dog.id, antes: before}))
+      const start = list.children.length
+      for (const item of page.atividades) {
+        const row = element('li', '')
+        row.append(element('strong', kinds[item.tipo]), describe(item))
+        if (item.notas) row.append(element('span', item.notas))
+        list.append(row)
+      }
+      if (!list.children.length) list.after(element('p', 'Ainda não há registros.'))
+      if (start && list.children[start]) {
+        list.children[start].tabIndex = -1
+        list.children[start].focus()
+      }
+      before = page.antes
+      more.hidden = !before
+      more.textContent = 'Carregar anteriores'
+    } catch (error) {
+      if (error.status === 401) return account(notice('error', error.message))
+      const alert = notice('error', error.message)
+      more.before(alert)
+      alert.focus()
+      more.textContent = 'Tentar novamente'
+    }
+  }
+  more.onclick = () => perform(load)
+  await load()
+}
+
+function activityPanel(group, dog, kind = 'refeicao') {
+  const title = dog ? kinds[kind] + ' · ' + dog.nome : 'Registrar para vários'
+  const dialog = panel(title)
+  const form = clone('activity').firstElementChild
+  dialog.append(form)
+  const type = form.elements.tipo
+  type.value = kind
+  type.closest('label').hidden = !!dog
+  const review = form.querySelector('.review')
+  const choices = form.querySelector('.choices')
+  const dogs = dog ? [dog] : group.caes
+  const id = key()
+  const rows = dogs.map(item => {
+    const row = clone('choice').firstElementChild
+    const [check, grams] = row.querySelectorAll('input')
+    row.querySelector('span').textContent = item.nome
+    check.checked = true
+    check.closest('label').hidden = !!dog
+    grams.setAttribute('aria-label', 'Porção de ' + item.nome + ' (g)')
+    choices.append(row)
+    return {item, row, check, grams}
+  })
+
+  function update() {
+    clearError(form)
+    review.replaceChildren()
+    let index = 0
+    for (const {item, row, check, grams} of rows) {
+      const last = item.ultimas.find(a => a.tipo === type.value)
+      row.querySelector('small').textContent = 'Último registro · ' + describe(last, group.hoje)
+      grams.disabled = !check.checked || type.value !== 'refeicao'
+      grams.closest('label').hidden = grams.disabled
+      grams.name = grams.disabled ? '' : 'gramas_' + index++
+    }
+  }
+  choices.onchange = event => {
+    if (event.target.type === 'checkbox') update()
+  }
+  type.onchange = update
+  update()
+
+  function warn(error) {
+    const lines = [error.message]
+    for (const last of error.recentes) {
+      const {item, row} = rows.find(r => r.item.id === last.cao)
+      lines.push(item.nome + ' · ' + describe(last))
+      row.querySelector('small').textContent = 'Último registro · ' + describe(last)
+    }
+    const warning = notice('warning', lines.join('\n'))
+    const label = element('label', 'Conferi e quero registrar outra refeição.')
+    label.className = 'check'
+    const confirm = document.createElement('input')
+    confirm.type = 'checkbox'
+    confirm.name = 'confirmacao'
+    confirm.required = true
+    label.prepend(confirm)
+    review.replaceChildren(warning, label)
+    warning.focus()
+  }
+
+  form.onsubmit = event => {
+    event.preventDefault()
+    event.stopPropagation()
+    perform(async () => {
+      clearError(form)
+      const caes = []
+      for (const {item, check, grams} of rows) {
+        if (!check.checked) continue
+        const entry = {cao: item.id}
+        if (type.value === 'refeicao') {
+          if (!/^[0-9]+$/.test(grams.value) || Number(grams.value) > 2147483647) {
+            return showError(form, 'Informe a porção em gramas inteiras, acima de zero.', grams.name)
+          }
+          entry.gramas = Number(grams.value)
+          if (form.elements.confirmacao?.checked) entry.confirmar = recent.get(item.id)
+        }
+        caes.push(entry)
+      }
+      const button = form.querySelector('button')
+      button.textContent = 'Registrando…'
+      choices.inert = true
+      type.disabled = true
+      try {
+        await api('/atividades', {familia: group.id, chave: id, tipo: type.value, notas: form.elements.notas.value, caes})
+      } catch (error) {
+        if (error.status === 401) return account(notice('error', error.message))
+        if (error.recentes) {
+          recent = new Map(error.recentes.map(a => [a.cao, a.id]))
+          return warn(error)
+        }
+        choices.inert = false
+        return showError(form, error.message, error.field)
+      } finally {
+        choices.inert = false
+        type.disabled = false
+        button.textContent = 'Registrar agora'
+      }
+      dialog.close()
+      await home(type.value === 'refeicao' ? 'Refeição registrada.' : 'Passeio registrado.')
+    })
+  }
+  let recent = new Map()
+}
+
+function dogCard(dog, group) {
+  const today = group.hoje
   const card = clone('dog')
   const img = card.querySelector('img')
   if (dog.foto) {
@@ -100,6 +269,15 @@ function dogCard(dog, today) {
   if (dog.peso) weight.append(element('strong', dog.peso + ' kg'), ' · ' + dog.data)
   else weight.textContent = 'Sem pesagem'
 
+  for (const [kind, title] of Object.entries(kinds)) {
+    const last = dog.ultimas.find(a => a.tipo === kind)
+    const row = element('div', '')
+    row.append(element('strong', title), describe(last, today))
+    card.querySelector('.latest').append(row)
+  }
+  card.querySelector('.meal').onclick = () => activityPanel(group, dog, 'refeicao')
+  card.querySelector('.walk').onclick = () => activityPanel(group, dog, 'passeio')
+  card.querySelector('.history').onclick = () => perform(() => historyPanel(dog))
   const profile = card.querySelector('dl')
   for (const [label, value] of [
     ['Nascimento', dog.nascimento], ['Raça', dog.raca], ['Sexo', dog.sexo],
@@ -128,7 +306,10 @@ function family(group) {
   if (!group.caes.length) {
     dogs.append(element('p', 'Ainda não há cães nesta família. Cadastre o primeiro para acompanhar o peso.'))
   }
-  for (const dog of group.caes) dogs.append(dogCard(dog, group.hoje))
+  const batch = view.querySelector('.batch')
+  batch.hidden = group.caes.length < 2
+  batch.onclick = () => activityPanel(group)
+  for (const dog of group.caes) dogs.append(dogCard(dog, group))
   if (!group.administrador) view.querySelector('form[action="/convidar"]').remove()
   for (const input of view.querySelectorAll('[name=familia]')) input.value = group.id
   const fields = view.querySelector('form[action="/caes"]').elements
@@ -183,6 +364,7 @@ async function api(path, data) {
     const error = new Error(result.message)
     error.status = response.status
     error.field = result.field
+    error.recentes = result.recentes
     throw error
   }
   return result

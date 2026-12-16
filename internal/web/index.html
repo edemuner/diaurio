@@ -44,6 +44,27 @@ input,select,textarea{margin-top:.4rem;scroll-margin-block:4rem 12rem;background
 .warning{color:var(--warning);background:var(--warning-bg)}
 .success{color:var(--success);background:var(--success-bg)}
 .info{color:var(--info);background:var(--info-bg)}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.7rem 0}
+.actions button{flex:auto;padding:.6rem .45rem}
+.secondary{background:var(--paper);color:var(--ink)}
+.batch{width:100%;margin-top:.8rem}
+.latest,.entries,.choices{display:grid;gap:.55rem;font-size:.94rem}
+.latest div,.choice,.entries li{background:var(--success-bg);color:var(--success);border-radius:.6rem;padding:.65rem}
+.latest strong,.entries strong,.choice small{display:block}
+dialog{border:none;border-radius:1rem;box-sizing:border-box;width:min(30rem,95%);max-height:92dvh;color:var(--ink);background:var(--paper)}
+dialog::backdrop{background:#071e1bc2}
+dialog header{gap:.4rem;margin-bottom:.8rem}
+dialog header button{font-size:.9rem}
+.entries{list-style:none;padding:0}
+.entries span{display:block;white-space:pre-wrap;margin-top:.3rem}
+.choice label{margin:0}
+.choice label+label{margin-top:.45rem}
+.choice small{font-size:.9rem}
+.check{display:flex;gap:.6rem;align-items:center;min-height:2.65rem;font-weight:600}
+.check input{flex:none;width:1.35rem;height:1.35rem;margin:0;accent-color:var(--accent)}
+.review .message{white-space:pre-line}
+form[action="/atividades"] button{width:100%}
+[hidden]{display:none!important}
 </style>
 <body>
 <header><h1><a href="/" data-home>DiÁUrio</a></h1>
@@ -77,6 +98,7 @@ input,select,textarea{margin-top:.4rem;scroll-margin-block:4rem 12rem;background
 </template>
 <template id="group">
 <section><h2>Hoje · <span></span></h2>
+<button type="button" class="batch secondary">Registrar para vários</button>
 <div class="dogs"></div>
 <details><summary>Cadastrar cão</summary>
 <form action="/caes" method="post" enctype="multipart/form-data">
@@ -102,6 +124,12 @@ input,select,textarea{margin-top:.4rem;scroll-margin-block:4rem 12rem;background
 <img width="72" height="72">
 <div><h3></h3><span class="age"></span><div class="weight"></div></div>
 </div>
+<div class="latest"></div>
+<div class="actions">
+<button type="button" class="meal">Refeição</button>
+<button type="button" class="walk">Passeio</button>
+<button type="button" class="secondary history">Histórico</button>
+</div>
 <details><summary>Ver perfil</summary><dl></dl></details>
 <details><summary>Registrar peso</summary>
 <form method="post" action="/pesagens">
@@ -110,6 +138,30 @@ input,select,textarea{margin-top:.4rem;scroll-margin-block:4rem 12rem;background
 <label>Data da pesagem<input name="data" type="date" required></label>
 <button>Salvar peso</button></form></details>
 </article>
+</template>
+<template id="panel">
+<dialog aria-labelledby="panel-title">
+<header><h2 id="panel-title" tabindex="-1"></h2>
+<button type="button" class="secondary">Fechar</button></header>
+</dialog>
+</template>
+<template id="activity">
+<form method="post" action="/atividades">
+<label>Atividade<select name="tipo">
+<option value="refeicao">Refeição</option><option value="passeio">Passeio</option>
+</select></label>
+<div class="choices"></div>
+<label>Notas (opcional)<textarea name="notas" rows="2"></textarea></label>
+<div class="review"></div>
+<button>Registrar agora</button>
+</form>
+</template>
+<template id="choice">
+<div class="choice">
+<label class="check"><input type="checkbox" name="cao"><span></span></label>
+<small></small>
+<label>Porção (g)<input inputmode="numeric" required></label>
+</div>
 </template>
 <template id="link">
 <section><label>Link do convite<input readonly></label></section>

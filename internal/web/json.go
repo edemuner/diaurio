@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/edemuner/diaurio/internal/caes"
 	"github.com/edemuner/diaurio/internal/familia"
+	"github.com/edemuner/diaurio/internal/rotina"
 	"github.com/edemuner/diaurio/internal/validacao"
 )
 
@@ -36,18 +38,14 @@ func readFields(w http.ResponseWriter, r *http.Request) (map[string]string, erro
 		}
 		return fields, nil
 	}
-	if format != "application/json" {
-		return nil, invalidFormat
-	}
 	limit := int64(8192)
 	if r.URL.Path == "/caes" {
 		// Campos de texto de até 4.000 bytes cada, incluindo escapes JSON.
 		limit = 128 << 10
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	var object map[string]any
-	if err != nil || !utf8.Valid(body) || json.Unmarshal(body, &object) != nil || object == nil {
-		return nil, invalidBody
+	if err := readObject(w, r, limit, &object); err != nil {
+		return nil, err
 	}
 	for key, value := range object {
 		text, ok := value.(string)
@@ -59,6 +57,24 @@ func readFields(w http.ResponseWriter, r *http.Request) (map[string]string, erro
 	return fields, nil
 }
 
+func readObject(w http.ResponseWriter, r *http.Request, limit int64, dest any) error {
+	format, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || format != "application/json" {
+		return invalidFormat
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	body = bytes.TrimSpace(body)
+	if err != nil || len(body) == 0 || body[0] != '{' || !utf8.Valid(body) {
+		return invalidBody
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(dest) != nil || decoder.Decode(new(any)) != io.EOF {
+		return invalidBody
+	}
+	return nil
+}
+
 func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -66,9 +82,10 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 }
 
 type problem struct {
-	Code    string `json:"code"`
-	Field   string `json:"field,omitempty"`
-	Message string `json:"message"`
+	Recent  []rotina.Activity `json:"recentes,omitempty"`
+	Code    string            `json:"code"`
+	Field   string            `json:"field,omitempty"`
+	Message string            `json:"message"`
 }
 
 func denyOrigin(w http.ResponseWriter, r *http.Request) {
@@ -77,6 +94,7 @@ func denyOrigin(w http.ResponseWriter, r *http.Request) {
 
 func (a *application) failure(w http.ResponseWriter, r *http.Request, err error) {
 	var validation *validacao.Error
+	var repeat *rotina.Repeat
 	var status int
 	p := problem{Message: err.Error()}
 	switch {
@@ -96,7 +114,9 @@ func (a *application) failure(w http.ResponseWriter, r *http.Request, err error)
 		status, p.Code = 404, "indisponivel"
 	case err == familia.Conflict:
 		status, p.Code = 409, "conta_indisponivel"
-	case err == caes.Conflict:
+	case errors.As(err, &repeat):
+		status, p.Code, p.Recent = 409, "refeicao_recente", repeat.Recent
+	case err == caes.Conflict || err == rotina.Conflict:
 		status, p.Code = 409, "chave_reutilizada"
 	case err == familia.Busy:
 		status, p.Code = 429, "limite_atingido"
