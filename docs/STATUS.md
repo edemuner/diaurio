@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3 e 4 verificadas localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 5 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4 e 5 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
 
 ## Concluído
 
@@ -89,6 +89,7 @@ Atualizado em 16/12/2026.
 - O [Playwright](../tests/e2e/familia.cjs) verificou a agenda com três cães e dois responsáveis em contextos distintos do Chrome a 375 × 760. Ana atribuiu uma tarefa diária a João e adiou o aviso. João confirmou a conclusão. O segundo envio mostrou a autoria e apenas um registro apareceu no histórico de Mel.
 - Passaram `go vet ./...`, `sh deploy/check.sh` com PostgreSQL e detector de corridas, a validação do OpenAPI, os links locais e `git diff --check`. A saúde retornou 200, 503 e 200. Conferimos respostas 200, 400, 401, 404 e 409 da agenda. A aplicação e a reversão da migração 005 em um banco de teste sem conclusões preservaram uma refeição avulsa da etapa 4.
 - As tarefas registram o que os responsáveis informam. Para atualizar outro aparelho, toque em **DiÁUrio**. O horário do aviso fica salvo. Notificações e sincronização automática entram na etapa 7.
+- A [execução 49833024664](https://github.com/edemuner/diaurio/actions/runs/49833024664) do GitHub Actions passou no commit `82972ff` com o mesmo script de integração.
 
 ## Próxima etapa
 
