@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5 e 6 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Etapa 7 implementada e verificada localmente. Falta a demonstração nos celulares da família.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5, 6 e 7 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Na etapa 7, falta a demonstração nos celulares da família.
 
 ## Concluído
 
@@ -110,7 +110,9 @@ Atualizado em 16/12/2026.
 - Em uma consulta sem EventSource, Hoje mostrou a nova família em 30 segundos e exibiu 17/12 em Pacific/Kiritimati quando ainda era 16/12 em São Paulo. O fluxo SSE devolveu apenas `atualizar` com sessão válida e HTTP 401 antes da entrada e após a saída.
 - Durante o teste de abertura offline, uma aba do Chrome não recebeu o evento de reconexão. Acrescentamos a verificação em quatro segundos enquanto a interface indica desconexão. Na repetição, a nova aba abriu sem dados privados e mostrou a agenda após a rede voltar.
 - Os [testes com PostgreSQL](../migrations/avisos_test.go) verificaram antecedência, atribuição, reenvio, destinatários, expiração da assinatura pelo provedor, conclusão única e cancelamento após adiamento, conclusão ou perda de acesso. O [teste do remetente](../internal/avisos/push_test.go) conferiu criptografia, VAPID e restrição de endpoints com transporte simulado.
+- Em um banco descartável, executamos a reversão e a reaplicação da migração 007 dentro de uma transação de teste. As 40 atividades permaneceram no banco e a agenda ficou com 23 ocorrências. Reverter remove assinaturas e avisos.
 - Passaram `go vet ./...`, `sh deploy/check.sh` com detector de corridas, reinício e saúde 200, 503 e 200, validação do OpenAPI, referências, links locais e `git diff --check`.
+- A [execução 49940148043](https://github.com/edemuner/diaurio/actions/runs/49940148043) do GitHub Actions passou no commit `5f5237a`. O serviço avisou que executou `actions/checkout@v4` com Node.js 24 porque o Node.js 20 foi descontinuado.
 
 ## Pendência da etapa 7
 
