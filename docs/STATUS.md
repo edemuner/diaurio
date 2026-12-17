@@ -2,7 +2,7 @@
 
 Atualizado em 17/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Etapa 9 com ensaio local. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
 
 ## Concluído
 
@@ -139,6 +139,7 @@ Instalar nos dois celulares da família por HTTPS e validar a entrega real pelo 
 - No primeiro teste de integração, a comparação tentou usar um membro desativado pelo cenário de avisos. A comparação passou para antes dessa desativação e o teste de acesso após a perda do vínculo exige 404.
 - Em 17/12/2026, o [ensaio automatizado](../tests/e2e/piloto.sh) terminou com código 0, incluindo instalação da PWA, dois avisos simulados, verificação de sessões encerradas e repetição da restauração com comparação de ZIPs. O [teste de integração da exportação](../migrations/exportacao_test.go) e a suíte com PostgreSQL e detector de corridas passaram em `sh deploy/check.sh`, com reinício e respostas de saúde 200, 503 e 200.
 - Passaram também `go vet ./...`, formatação dos arquivos Go, sintaxe dos scripts e do JavaScript, configuração do Compose, validação do OpenAPI e referências, links locais e `git diff --check`.
+- A [execução 50108885740](https://github.com/edemuner/diaurio/actions/runs/50108885740) do GitHub Actions passou no commit `5fad737` com `sh deploy/check.sh`. O ensaio com Chrome e GPG foi executado localmente.
 
 ## Antes do uso real
 
