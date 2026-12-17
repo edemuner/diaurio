@@ -10,6 +10,7 @@ import (
 )
 
 type home struct {
+	User   string  `json:"usuario,omitempty"`
 	Signed bool    `json:"autenticado"`
 	Groups []group `json:"familias"`
 }
@@ -52,7 +53,7 @@ func (a *application) loadHome(ctx context.Context, user string) (home, error) {
 	if err != nil {
 		return home{}, err
 	}
-	view := home{Signed: true, Groups: make([]group, 0, len(groups))}
+	view := home{User: user, Signed: true, Groups: make([]group, 0, len(groups))}
 	now := time.Now()
 	for _, g := range groups {
 		loc, err := time.LoadLocation(g.Zone)

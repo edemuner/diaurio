@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#146652">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icone-192.png">
 <title>Hoje · DiÁUrio</title>
 <style>
 :root{color-scheme:light dark;--paper:#fff;--ink:#183b34;--accent:#146652;background:#eff5ef;color:var(--ink);font:17px/1.5 system-ui}
@@ -72,11 +75,25 @@ dialog header button{font-size:.9rem}
 .check input{flex:none;width:1.35rem;height:1.35rem;margin:0;accent-color:var(--accent)}
 .review .message{white-space:pre-line}
 form[action="/atividades"] button{width:100%}
+#connection{position:sticky;top:.25rem;z-index:1}
+#device{font-size:.92rem;margin:.5rem 0}
+#device p{margin:.5rem 0}
+#device[open]{background:var(--paper);padding:.25rem 1rem 1rem;border-radius:1rem}
+button:disabled{opacity:.65;cursor:wait}
 [hidden]{display:none!important}
 </style>
 <body>
 <header><h1><a href="/" data-home>DiÁUrio</a></h1>
 <form method="post" action="/sair" hidden><button>Sair</button></form></header>
+<div id="connection" role="status"></div>
+<details id="device" hidden>
+<summary>Instalação e avisos</summary>
+<p>Para instalar, use o menu do navegador ou Compartilhar e escolha Adicionar à Tela de Início.</p>
+<button id="install" class="secondary" hidden>Instalar no aparelho</button>
+<p>Os avisos omitem nomes e detalhes. Confira sempre as pendências em Hoje.</p>
+<p id="pushStatus" role="status"></p>
+<button id="push" hidden>Ativar avisos</button>
+</details>
 <main>
 <noscript>Ative o JavaScript para usar o DiÁUrio.</noscript>
 <p id="loading" role="status">Carregando…</p>

@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.6.0
+  version: 0.7.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
-    exceto o HTML inicial, o JavaScript e a leitura de fotos.
+    exceto os recursos estáticos, as fotos e o fluxo SSE.
     O cabeçalho X-Request-ID permite localizar cada resposta no log.
 paths:
   /healthz:
@@ -57,6 +57,118 @@ paths:
           content:
             text/javascript:
               schema: {type: string}
+  /sw.js:
+    get:
+      summary: Service worker da PWA
+      responses:
+        '200':
+          description: Service worker da PWA
+          content:
+            text/javascript:
+              schema: {type: string}
+  /manifest.webmanifest:
+    get:
+      summary: Manifesto da PWA
+      responses:
+        '200':
+          description: Manifesto da PWA
+          content:
+            application/manifest+json:
+              schema: {type: object}
+  /icone-192.png:
+    get:
+      summary: Ícone de 192 pixels
+      responses:
+        '200':
+          description: Ícone de 192 pixels
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+  /icone-512.png:
+    get:
+      summary: Ícone de 512 pixels
+      responses:
+        '200':
+          description: Ícone de 512 pixels
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+  /eventos:
+    get:
+      summary: Sinaliza alterações nas famílias ativas da sessão
+      description: >-
+        Envia data com o texto atualizar ao conectar e após mudanças.
+        Consulte /hoje para ler os dados. A perda da sessão encerra o fluxo.
+      security: [{sessao: []}]
+      responses:
+        '200':
+          description: Fluxo SSE sem identificadores
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '503': {$ref: '#/components/responses/Falha'}
+  /avisos:
+    get:
+      summary: Consulta a configuração de push da sessão
+      security: [{sessao: []}]
+      responses:
+        '200':
+          description: Chave pública VAPID vazia se o envio estiver desativado no servidor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [chave, ativo]
+                properties:
+                  chave: {type: string}
+                  ativo: {type: boolean, description: Existe assinatura vinculada à sessão.}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '503': {$ref: '#/components/responses/Falha'}
+    post:
+      summary: Ativa Web Push neste navegador para as famílias da sessão
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [endpoint, keys]
+              properties:
+                endpoint: {type: string, format: uri, maxLength: 2048, description: HTTPS de um provedor aceito.}
+                keys:
+                  type: object
+                  additionalProperties: false
+                  required: [p256dh, auth]
+                  properties:
+                    p256dh: {type: string, description: Chave pública P-256 em base64url sem preenchimento.}
+                    auth: {type: string, description: Segredo de 16 bytes em base64url sem preenchimento.}
+      responses:
+        '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
+  /avisos/desativar:
+    post:
+      summary: Remove a assinatura de push e sua fila na sessão atual
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, example: {}}
+      responses:
+        '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
   /hoje:
     get:
       summary: Consulta a sessão, as famílias ativas e os cartões dos cães
@@ -675,6 +787,7 @@ components:
       required: [autenticado, familias]
       properties:
         autenticado: {type: boolean}
+        usuario: {type: string, format: uuid, description: Presente apenas com sessão válida.}
         familias:
           type: array
           items: {$ref: '#/components/schemas/Familia'}

@@ -71,9 +71,10 @@ async function checkSignup(page, form, name, email) {
 }
 
 async function account(browser, name, link = base) {
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     viewport: { width: 375, height: 760 }, colorScheme: name === 'João' ? 'dark' : 'light'
   })
+  const page = await context.newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', error => { throw error })
   await page.goto(link)
@@ -142,7 +143,7 @@ async function routine(ana, joao, bia, group) {
   const [retry] = await Promise.all([ana.waitForResponse(base + '/atividades'), save(ana)])
   assert.deepEqual(await retry.json(), lost)
   await ana.getByText('Refeição registrada.').waitFor()
-  await refresh(joao)
+  // O segundo contexto recebe o evento SSE sem recarregar a página.
   for (const [i, grams] of meals.entries()) {
     await card(joao, i).getByText('Ana · ' + grams + ' g').waitFor()
   }
@@ -214,10 +215,6 @@ async function routine(ana, joao, bia, group) {
 async function agenda(ana, joao, bia, group) {
   const dialog = page => page.getByRole('dialog')
   const row = page => page.locator('.scheduled').first()
-  const refresh = async page => {
-    await Promise.all([page.waitForResponse(base + '/hoje'), page.getByText('DiÁUrio').click()])
-    await page.waitForFunction(() => !document.querySelector('main').hasAttribute('aria-busy'))
-  }
   const day = offset => new Date(Date.parse(group.hoje) + offset * 86400000).toISOString().slice(0, 10)
   await ana.getByText('Nova tarefa').click()
   const form = dialog(ana).locator('form')
@@ -238,7 +235,11 @@ async function agenda(ana, joao, bia, group) {
   await form.getByLabel('Novo aviso').fill(day(1) + 'T09:20')
   await form.getByText('Salvar aviso').click()
   await ana.getByText('Aviso adiado.').waitFor()
-  await refresh(joao)
+  await row(joao).getByText(/Aviso adiado/).waitFor()
+  await joao.context().grantPermissions([], {origin: base})
+  await joao.getByText('Instalação e avisos').click()
+  await joao.getByText(/Avisos bloqueados/).waitFor()
+  await joao.getByText('Instalação e avisos').click()
   assert.match(await row(joao).innerText(), /07:45.*Aviso adiado.*09:20/s)
   assert.equal((await (await bia.request.get(base + '/hoje')).json()).familias[0].agenda.length, 0)
   for (const page of [ana, joao]) {
@@ -333,18 +334,53 @@ async function medication(ana, joao, bia, group) {
   const [retry] = await Promise.all([winner.waitForResponse(base + '/doses'), confirm.click()])
   assert.deepEqual(await retry.json(), saved)
   await winner.getByText('Administração registrada.').waitFor()
-  // A agenda antiga continua aberta no outro celular.
-  await review(other)
-  await dialog(other).getByText(new RegExp('Administração registrada por ' + author)).waitFor()
-  assert.equal(await dialog(other).locator('form').count(), 0)
-  await dialog(other).getByText('Fechar').click()
-  await refresh(other)
+  await row(other).getByText(/Concluída às/).waitFor({state: 'attached'})
+  assert.equal(await row(other).getByText('Revisar dose').count(), 0)
   await card(other).getByText(new RegExp(author + ' · Teste M · 0,125 mL')).waitFor()
   await card(other).getByText('Histórico').click()
   await dialog(other).getByText('Registro de teste').waitFor()
   assert.equal(await dialog(other).getByText('Administração registrada').count(), 1)
   await dialog(other).getByText('Fechar').click()
   console.log('Tratamento, disputa da dose, retomada e histórico único verificados.')
+}
+
+async function pwa(ana, joao) {
+  await joao.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  const session = await joao.context().newCDPSession(joao)
+  const {errors, data} = await session.send('Page.getAppManifest')
+  assert.deepEqual(errors, [])
+  assert.equal(JSON.parse(data).display, 'standalone')
+  await session.detach()
+  const paths = await joao.evaluate(async () => {
+    const name = (await caches.keys()).find(n => n.startsWith('diaurio-static-'))
+    return (await (await caches.open(name)).keys()).map(r => new URL(r.url).pathname).sort()
+  })
+  assert.deepEqual(paths, ['/', '/app.js', '/icone-192.png', '/icone-512.png', '/manifest.webmanifest'])
+  await joao.getByText('Nova tarefa').click()
+  const dialog = joao.getByRole('dialog')
+  await dialog.getByLabel('Tarefa').fill('Rascunho')
+  await joao.context().setOffline(true)
+  await dialog.getByText(/Sem conexão/).waitFor()
+  assert.ok(await dialog.getByText('Salvar tarefa').isDisabled())
+  await ana.getByText('Nova tarefa').click()
+  await ana.getByRole('dialog').getByLabel('Tarefa').fill('Atualização remota')
+  await ana.getByText('Salvar tarefa').click()
+  await ana.getByText('Tarefa criada.').waitFor()
+  await joao.context().setOffline(false)
+  await dialog.getByText(/Hoje mudou/).waitFor()
+  assert.equal(await dialog.getByLabel('Tarefa').inputValue(), 'Rascunho')
+  await dialog.getByText('Fechar').click()
+  await joao.getByText(/Atualização remota/).waitFor()
+  assert.equal(await joao.getByText(/Rascunho/).count(), 0)
+  const tab = await joao.context().newPage()
+  await joao.context().setOffline(true)
+  await tab.goto(base)
+  await tab.getByText(/Sem conexão/).waitFor()
+  assert.equal(await tab.locator('article').count(), 0)
+  await joao.context().setOffline(false)
+  await tab.getByText(/Atualização remota/).waitFor()
+  await tab.close()
+  console.log('Manifesto, cache estático, recusa de push, SSE, modo offline e reconexão verificados.')
 }
 
 async function test() {
@@ -488,6 +524,7 @@ async function test() {
     await routine(ana, joao, bia, familias[0])
     await agenda(ana, joao, bia, familias[0])
     await medication(ana, joao, bia, familias[0])
+    await pwa(ana, joao)
     await joao.getByText('Sair').click()
     await joao.getByText('Primeiro acesso').waitFor()
     assert.equal((await joao.request.get(base + photo)).status(), 401)

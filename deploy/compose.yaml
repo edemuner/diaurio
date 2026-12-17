@@ -19,6 +19,8 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
     environment:
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_EMAIL: ${VAPID_EMAIL:-}
       DATABASE_URL: postgres://diaurio:${POSTGRES_PASSWORD}@db/diaurio?sslmode=disable
     depends_on:
       db:

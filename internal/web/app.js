@@ -70,6 +70,7 @@ document.addEventListener('invalid', event => {
 }, true)
 
 function account(message, email = '') {
+  stopSync()
   logout.hidden = true
   main.replaceChildren(clone('account'))
   if (sessionStorage.getItem('convite')) {
@@ -106,7 +107,10 @@ function panel(title) {
   dialog.oncancel = event => {
     if (main.hasAttribute('aria-busy')) event.preventDefault()
   }
-  dialog.onclose = () => dialog.remove()
+  dialog.onclose = () => {
+    dialog.remove()
+    if (pending) refresh()
+  }
   main.append(dialog)
   dialog.showModal()
   dialog.querySelector('h2').focus()
@@ -504,6 +508,7 @@ function family(group) {
 }
 
 function showLink(token) {
+  stopSync()
   const view = clone('link')
   const success = notice('success', 'Convite criado.')
   view.querySelector('section').prepend(success,
@@ -516,6 +521,7 @@ function showLink(token) {
 }
 
 function preview(name, token) {
+  stopSync()
   const view = clone('preview')
   const form = view.querySelector('form')
   view.querySelector('h2').textContent = 'Entrar em ' + name + '?'
@@ -528,6 +534,7 @@ function preview(name, token) {
 async function api(path, data) {
   const options = {headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(30000)}
   if (data) {
+    if (disconnected || !navigator.onLine) throw new Error('Reconecte para enviar.')
     options.method = 'POST'
     if (data instanceof FormData) {
       options.body = data
@@ -559,6 +566,7 @@ async function api(path, data) {
 async function home(confirmation) {
   try {
     const state = await api('/hoje')
+    connection(false)
     if (!state.autenticado) return account()
     logout.hidden = false
     const token = sessionStorage.getItem('convite')
@@ -567,10 +575,8 @@ async function home(confirmation) {
       sessionStorage.removeItem('convite')
       return preview(nome, token)
     }
-    main.replaceChildren(...state.familias.map(family), clone('family'))
-    if (!state.familias.length) {
-      main.prepend(element('p', 'Você ainda não participa de uma família.'))
-    }
+    renderHome(state)
+    sync()
     if (confirmation) {
       const success = notice('success', confirmation)
       main.prepend(success)
@@ -579,6 +585,7 @@ async function home(confirmation) {
     window.scrollTo(0, 0)
   } catch (error) {
     if (error.status === 401) return account(notice('error', error.message))
+    stopSync()
     const unavailable = error.status === 404
     if (unavailable) sessionStorage.removeItem('convite')
     const alert = notice('error', error.message)
@@ -586,6 +593,7 @@ async function home(confirmation) {
     retry.dataset.home = ''
     main.replaceChildren(alert, retry)
     if (confirmation) main.prepend(notice('success', confirmation))
+    if (!error.status || error.status >= 500) connection(true)
     alert.focus()
   }
 }
@@ -664,6 +672,7 @@ async function submit(form) {
 // Apenas uma ação por vez pode substituir a tela ou consumir uma chave.
 async function perform(action) {
   if (main.hasAttribute('aria-busy')) return
+  generation++
   main.setAttribute('aria-busy', 'true')
   const buttons = document.querySelectorAll('button')
   for (const button of buttons) button.disabled = true
@@ -672,6 +681,7 @@ async function perform(action) {
   } finally {
     for (const button of buttons) button.disabled = false
     main.removeAttribute('aria-busy')
+    if (disconnected || !navigator.onLine) connection(true)
   }
 }
 
@@ -691,6 +701,204 @@ function start() {
     history.replaceState(null, '', '/')
   }
   perform(() => home())
+}
+
+const connectionStatus = document.querySelector('#connection')
+const device = document.querySelector('#device')
+const statusText = document.querySelector('#pushStatus')
+const pushButton = document.querySelector('#push')
+const install = document.querySelector('#install')
+let snapshot, stream, pending, disconnected = false
+let generation = 0
+let reconnectTimer
+
+function renderHome(state) {
+  snapshot = state
+  pending = false
+  main.replaceChildren(...state.familias.map(family), clone('family'))
+  if (!state.familias.length) {
+    main.prepend(element('p', 'Você ainda não participa de uma família.'))
+  }
+  connectionStatus.replaceChildren()
+}
+
+function connection(lost) {
+  disconnected = lost
+  clearTimeout(reconnectTimer)
+  // Uma aba aberta offline pode não receber o evento online.
+  if (lost) reconnectTimer = setTimeout(refresh, 4000)
+  const dialog = main.querySelector('dialog[open]')
+  for (const place of [connectionStatus, dialog]) {
+    if (!place) continue
+    place.querySelector('.offline')?.remove()
+    if (lost) {
+      const warning = notice('warning', 'Sem conexão. Os dados podem estar desatualizados. Reconecte para registrar.')
+      warning.classList.add('offline')
+      place.prepend(warning)
+    }
+  }
+  for (const button of document.querySelectorAll('main button:not([data-home], dialog header button), form[action="/sair"] button, #push')) {
+    button.disabled = lost
+  }
+}
+
+function stopSync() {
+  stream?.close()
+  stream = snapshot = null
+  pending = false
+  device.open = false
+  device.hidden = true
+  connectionStatus.replaceChildren()
+}
+
+function sync() {
+  device.hidden = false
+  if (!stream && 'EventSource' in window) {
+    stream = new EventSource('/eventos')
+    stream.onmessage = refresh
+    stream.onerror = () => {
+      if (stream?.readyState === EventSource.CLOSED) stream = null
+      refresh()
+    }
+  }
+}
+
+// Uma consulta iniciada antes de uma ação local nunca substitui seu resultado.
+async function refresh() {
+  if (main.hasAttribute('aria-busy') || document.hidden || !navigator.onLine) {
+    if (disconnected) {
+      clearTimeout(reconnectTimer)
+      reconnectTimer = setTimeout(refresh, 4000)
+    }
+    return
+  }
+  if (!snapshot) {
+    if (disconnected) await perform(() => home())
+    return
+  }
+  const current = ++generation
+  try {
+    const state = await api('/hoje')
+    if (generation !== current || !navigator.onLine) return
+    if (disconnected) connection(false)
+    if (!state.autenticado) return account(notice('error', 'Entre novamente.'))
+    if (JSON.stringify(snapshot) === JSON.stringify(state)) return
+    const sameAccess = state.usuario === snapshot.usuario &&
+      snapshot.familias.every(group => state.familias.some(g => g.id === group.id))
+    const dialog = main.querySelector('dialog[open]')
+    if (sameAccess && (dialog || main.querySelector('details[open] form, form:focus-within, form[data-draft]'))) {
+      pending = true
+      const place = dialog || connectionStatus
+      if (!place.querySelector('.changed')) {
+        const message = notice('info', dialog
+          ? 'Hoje mudou. Feche esta janela para conferir a atualização.'
+          : 'Hoje mudou. Termine o preenchimento ou toque em DiÁUrio para atualizar e descartar alterações.')
+        message.classList.add('changed')
+        place.prepend(message)
+      }
+      return
+    }
+    renderHome(state)
+    if (!sameAccess) {
+      device.open = false
+      stream?.close()
+      stream = null
+      sync()
+    }
+  } catch {
+    if (current === generation) connection(true)
+  }
+}
+
+document.addEventListener('input', ({target}) => {
+  if (target.form?.matches('[action="/familias"]')) target.form.dataset.draft = ''
+})
+main.addEventListener('toggle', event => {
+  if (pending && !event.target.open) refresh()
+}, true)
+window.addEventListener('offline', () => connection(true))
+window.addEventListener('online', refresh)
+document.addEventListener('visibilitychange', refresh)
+window.addEventListener('pageshow', event => { if (event.persisted) refresh() })
+setInterval(() => {
+  if (snapshot && !stream && !document.hidden && navigator.onLine) sync()
+  refresh()
+}, 30000)
+
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault()
+  install.hidden = false
+  install.onclick = () => {
+    install.hidden = true
+    event.prompt()
+  }
+})
+window.addEventListener('appinstalled', () => { install.hidden = true })
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {})
+  navigator.serviceWorker.addEventListener('message', refresh)
+}
+
+function pushState(active) {
+  pushButton.hidden = false
+  pushButton.textContent = active ? 'Desativar avisos' : 'Ativar avisos'
+  statusText.textContent = active
+    ? 'Avisos ativos neste aparelho até sair ou a sessão expirar.'
+    : 'Avisos desativados neste aparelho.'
+}
+
+device.ontoggle = async () => {
+  if (!device.open) return
+  pushButton.hidden = true
+  statusText.textContent = 'Consultando avisos…'
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) {
+    statusText.textContent = 'Avisos indisponíveis neste navegador. No iPhone, abra pela Tela de Início.'
+    return
+  }
+  try {
+    const config = await api('/avisos')
+    if (Notification.permission === 'denied') {
+      statusText.textContent = 'Avisos bloqueados no navegador. As pendências continuam em Hoje.'
+      return
+    }
+    if (!config.chave) {
+      statusText.textContent = 'O servidor ainda não está configurado para enviar avisos.'
+      return
+    }
+    const registration = await navigator.serviceWorker.getRegistration()
+    if (!registration?.active) throw new Error()
+    const manager = registration.pushManager
+    let subscription = await manager.getSubscription()
+    let active = config.ativo && !!subscription
+    pushState(active)
+    pushButton.onclick = () => perform(async () => {
+      try {
+        if (active) {
+          await api('/avisos/desativar', {})
+          active = false
+          pushState(false)
+          await subscription.unsubscribe()
+          subscription = null
+          return
+        }
+        if (await Notification.requestPermission() !== 'granted') {
+          statusText.textContent = 'Avisos não autorizados. As pendências continuam em Hoje.'
+          pushButton.hidden = Notification.permission === 'denied'
+          return
+        }
+        const key = Uint8Array.from(atob(config.chave.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0))
+        subscription ||= await manager.subscribe({userVisibleOnly: true, applicationServerKey: key})
+        const {endpoint, keys} = subscription.toJSON()
+        await api('/avisos', {endpoint, keys})
+        active = true
+        pushState(true)
+      } catch {
+        statusText.textContent = 'Não foi possível confirmar a alteração. Confira a conexão e as permissões.'
+      }
+    })
+  } catch {
+    statusText.textContent = 'Não foi possível consultar os avisos. Tente novamente.'
+  }
 }
 window.addEventListener('hashchange', start)
 start()

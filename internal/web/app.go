@@ -2,7 +2,7 @@ package web
 
 import (
 	"database/sql"
-	_ "embed"
+	"embed"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -11,7 +11,9 @@ import (
 	"sync"
 	"time"
 
+	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/edemuner/diaurio/internal/agenda"
+	"github.com/edemuner/diaurio/internal/avisos"
 	"github.com/edemuner/diaurio/internal/caes"
 	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/rotina"
@@ -24,7 +26,11 @@ var html string
 //go:embed app.js
 var script string
 
+//go:embed static/*
+var assets embed.FS
+
 type application struct {
+	pushKey    string
 	healthcare saude.Service
 	schedule   agenda.Service
 	dogs       caes.Service
@@ -37,10 +43,14 @@ type application struct {
 }
 
 func Application(db *sql.DB, log *slog.Logger) http.Handler {
+	return WithPush(db, log, "")
+}
+
+func WithPush(db *sql.DB, log *slog.Logger, public string) http.Handler {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	a := &application{healthcare: saude.Service{DB: db}, schedule: agenda.Service{DB: db}, routine: rotina.Service{DB: db}, dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
+	a := &application{pushKey: public, healthcare: saude.Service{DB: db}, schedule: agenda.Service{DB: db}, routine: rotina.Service{DB: db}, dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health(db.PingContext))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -53,6 +63,17 @@ func Application(db *sql.DB, log *slog.Logger) http.Handler {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		io.WriteString(w, script)
 	})
+	for name, mime := range map[string]string{"sw.js": "text/javascript", "manifest.webmanifest": "application/manifest+json", "icone-192.png": "image/png", "icone-512.png": "image/png"} {
+		mux.HandleFunc("GET /"+name, func(w http.ResponseWriter, r *http.Request) {
+			b, _ := assets.ReadFile("static/" + name)
+			w.Header().Set("Content-Type", mime)
+			w.Write(b)
+		})
+	}
+	mux.HandleFunc("GET /eventos", a.events)
+	mux.HandleFunc("GET /avisos", a.handle)
+	mux.HandleFunc("POST /avisos", a.handle)
+	mux.HandleFunc("POST /avisos/desativar", a.handle)
 	mux.HandleFunc("GET /hoje", a.handle)
 	mux.HandleFunc("GET /doses", a.handle)
 	mux.HandleFunc("GET /atividades", a.handle)
@@ -87,7 +108,7 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch r.URL.Path {
-		case "/tratamentos", "/doses", "/atividades", "/tarefas", "/ocorrencias":
+		case "/avisos", "/tratamentos", "/doses", "/atividades", "/tarefas", "/ocorrencias":
 		default:
 			var err error
 			fields, err = readFields(w, r)
@@ -164,6 +185,21 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 		return nil, nil
 	}
 	switch r.URL.Path {
+	case "/avisos/desativar":
+		return nil, avisos.Unsubscribe(ctx, s.DB, current.Value)
+	case "/avisos":
+		if r.Method != http.MethodPost {
+			active, err := avisos.Subscribed(ctx, s.DB, current.Value)
+			return map[string]any{"chave": a.pushKey, "ativo": active}, err
+		}
+		if a.pushKey == "" {
+			return nil, familia.Unavailable
+		}
+		var subscription webpush.Subscription
+		if err := readObject(w, r, 8192, &subscription); err != nil {
+			return nil, err
+		}
+		return nil, avisos.Subscribe(ctx, s.DB, current.Value, subscription)
 	case "/tratamentos":
 		var treatment saude.Treatment
 		if err := readObject(w, r, 8192, &treatment); err != nil {

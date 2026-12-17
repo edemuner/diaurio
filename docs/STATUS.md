@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5 e 6 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5 e 6 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Etapa 7 implementada e verificada localmente. Falta a demonstração nos celulares da família.
 
 ## Concluído
 
@@ -102,6 +102,20 @@ Atualizado em 16/12/2026.
 - Apenas quem assumiu pode confirmar ou liberar. Uma interrupção mantém a reserva. O sistema protege o registro por ocorrência. Não comprova o cuidado físico nem reúne tratamentos cadastrados em duplicidade. Por enquanto, toque em **DiÁUrio** no outro aparelho para atualizar Hoje.
 - A [execução 49932417281](https://github.com/edemuner/diaurio/actions/runs/49932417281) do GitHub Actions passou no commit `a789c46` com o mesmo script de integração.
 
+## Etapa 7 • PWA e avisos
+
+- Em 16/12/2026, conforme [D25](decisoes.md), a [migração 007](../migrations/007_avisos.sql) acrescentou as revisões usadas por SSE, as assinaturas de sessão e a fila de Web Push. Veja o [guia de instalação, configuração e teste](local.md) e o [contrato HTTP](../api/openapi.yaml).
+- No [teste de instalação](../tests/e2e/instalacao.cjs), o Chrome em perfil temporário instalou e removeu a PWA. O navegador simulou a chegada de um lembrete e de uma conclusão. O service worker mostrou textos genéricos sem identificadores familiares.
+- O [teste de família](../tests/e2e/familia.cjs) passou a 375 × 760 com três cães, dois responsáveis e uma terceira conta isolada. A refeição, o adiamento e a administração apareceram no outro aparelho sem recarregar a página. Com avisos bloqueados, a agenda permaneceu disponível. Sem rede, o envio ficou bloqueado. A reconexão preservou o rascunho e mostrou a mudança remota após fechar o formulário. O cache continha apenas os cinco recursos estáticos.
+- Em uma consulta sem EventSource, Hoje mostrou a nova família em 30 segundos e exibiu 17/12 em Pacific/Kiritimati quando ainda era 16/12 em São Paulo. O fluxo SSE devolveu apenas `atualizar` com sessão válida e HTTP 401 antes da entrada e após a saída.
+- Durante o teste de abertura offline, uma aba do Chrome não recebeu o evento de reconexão. Acrescentamos a verificação em quatro segundos enquanto a interface indica desconexão. Na repetição, a nova aba abriu sem dados privados e mostrou a agenda após a rede voltar.
+- Os [testes com PostgreSQL](../migrations/avisos_test.go) verificaram antecedência, atribuição, reenvio, destinatários, expiração da assinatura pelo provedor, conclusão única e cancelamento após adiamento, conclusão ou perda de acesso. O [teste do remetente](../internal/avisos/push_test.go) conferiu criptografia, VAPID e restrição de endpoints com transporte simulado.
+- Passaram `go vet ./...`, `sh deploy/check.sh` com detector de corridas, reinício e saúde 200, 503 e 200, validação do OpenAPI, referências, links locais e `git diff --check`.
+
+## Pendência da etapa 7
+
+Instalar nos dois celulares da família por HTTPS e validar a entrega real pelo provedor com VAPID, incluindo o lembrete antecipado e o aviso de conclusão. Repetir a recusa da permissão, a consulta de pendências e a reconexão nos aparelhos. A entrega pode falhar ou atrasar. Confira Hoje antes de agir. O registro não comprova que o cuidado aconteceu.
+
 ## Próxima etapa
 
-**7 — PWA e avisos.** Implementar instalação, atualização automática de Hoje, estado desconectado, reconexão e avisos. Verificar nos celulares da família o lembrete antecipado, o aviso de conclusão e a consulta das pendências com push recusado.
+**8 — Despesas.** Registrar uma compra compartilhada, conferir o rateio de centavos e o total mensal na virada do mês.

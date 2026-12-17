@@ -86,6 +86,7 @@ Com Node.js 24, Google Chrome e a aplicação em um ambiente descartável, execu
 deps=$(mktemp -d)
 npm install --prefix "$deps" --ignore-scripts playwright-core@1.66.0
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/familia.cjs
+NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/instalacao.cjs
 ```
 
 ### Feedback dos formulários
@@ -119,14 +120,14 @@ Com COMPOSE_FILE definido, execute `docker compose up --build --wait` e reabra a
 4. Tente registrar outra refeição para Mel em até 30 minutos. O aviso mostra quem registrou, quando e quantos gramas. O lote inteiro fica sem gravação. Para cancelar, toque em **Fechar**. Se for outra refeição, marque a confirmação e envie novamente. Uma refeição mais recente exige nova revisão. A janela atravessa a meia-noite. Passeios independentes não têm esse alerta.
 5. Se a resposta se perder, confira o histórico no outro aparelho ou repita o envio sem alterar nem fechar o formulário. A mesma chave e os mesmos dados recuperam o resultado. Fechar o formulário e abrir outro cria uma nova chave. Não há fila offline.
 
-O registro indica o que o responsável informou no sistema. Ele não comprova que o cuidado aconteceu. Até a etapa de sincronização, atualize Hoje manualmente para ver alterações de outro aparelho.
+O registro indica o que o responsável informou no sistema. Ele não comprova que o cuidado aconteceu. Hoje consulta as alterações do outro aparelho automaticamente.
 
 ## Etapa 5 • Agenda
 
 Com COMPOSE_FILE definido, execute `docker compose up --build --wait` e recarregue as abas abertas. A [migração 005](../migrations/005_agenda.sql) cria tarefas e ocorrências e liga cada conclusão a uma atividade do histórico. Preserve os volumes. A reversão da migração remove a agenda e falha se houver conclusões. Para voltar à versão anterior com os dados de antes da atualização, restaure a cópia anterior do banco e das fotos em ambiente isolado.
 
 1. Na conta de Ana, com três cães cadastrados, toque em **Nova tarefa** em Hoje. Informe **Escovar o pelo**, escolha Mel e atribua a João. Para demonstrar o atraso, escolha ontem às 07h45, repetição diária até amanhã e antecedência de 15 minutos. Confira a ocorrência atrasada e o aviso das 07h30. A seção **Próximos dias** mostra a próxima pendência já gerada após hoje de cada tarefa.
-2. Toque em **Adiar aviso** na ocorrência de ontem. Escolha um horário futuro posterior ao aviso atual. O horário original, o atraso e as outras ocorrências permanecem iguais. O horário do aviso fica salvo. O envio de notificações e a atualização automática entram na etapa 7.
+2. Toque em **Adiar aviso** na ocorrência de ontem. Escolha um horário futuro posterior ao aviso atual. O horário original, o atraso e as outras ocorrências permanecem iguais. O horário do aviso fica salvo. Veja a configuração de avisos na etapa 7.
 3. Na conta de João, toque em **DiÁUrio** para atualizar Hoje. Abra **Concluir** nos dois aparelhos. Após realizar o cuidado, confirme em um e tente confirmar no outro. Apenas a primeira conclusão entra no histórico. O outro aparelho mostra quem registrou e oferece **Atualizar Hoje**. A atribuição orienta a divisão das tarefas. Qualquer membro ativo pode registrar com sua própria conta.
 4. Confira **Concluídas hoje** e abra **Histórico** no cartão de Mel. Compare o horário previsto com o horário do registro e a autoria. Na virada do dia da família, as conclusões antigas continuam no histórico e as pendências anteriores seguem em Hoje. O registro não comprova a realização física do cuidado.
 5. Em ambiente de teste, compare a consulta abaixo antes e depois de `docker compose restart app` e `docker compose up --wait`. As duas colunas devem coincidir. Uma tarefa diária de ontem até amanhã tem três ocorrências. Em tarefas abertas, o total pode aumentar com o avanço do tempo.
@@ -153,7 +154,7 @@ Preserve os volumes do banco e das fotos. Com COMPOSE_FILE definido, execute `do
 
 O [contrato](../api/openapi.yaml) descreve `POST /tratamentos`, `GET /doses?ocorrencia=…` e `POST /doses`. Cada ação usa sua própria chave. Se perder a resposta, confira o estado online antes de agir. Reenviar os mesmos dados no mesmo formulário recupera a operação original. Reabra a revisão para consultar a situação atual. Uma dose assumida só pode ser resolvida pela própria conta. Se for preciso recuperar a senha, use o procedimento administrativo deste guia.
 
-A proteção contra registros duplicados vale para o mesmo horário de um tratamento. Ela não abrange cadastros separados nem comprova que o cuidado aconteceu. Até a etapa 7, atualize Hoje manualmente no segundo aparelho. Não há envio de notificações.
+A proteção contra registros duplicados vale para o mesmo horário de um tratamento. Ela não abrange cadastros separados nem comprova que o cuidado aconteceu.
 
 ## Investigar uma requisição
 
@@ -172,3 +173,45 @@ docker compose -f deploy/compose.yaml logs app | grep -F '"request_id":"ID_COPIA
 Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis no cadastro são `senha_longa`, `nome_invalido` e `email_invalido`. O servidor rejeita JSON com UTF-8 inválido antes de validar os campos. Repita com senha de 12 a 256 caracteres. A criação retorna 200 com outro ID e sem campo ou motivo.
 
 A validação de campo também registra códigos para família, perfil, foto e pesagem, como `fuso_invalido` e `peso_invalido`. O servidor gera o ID a cada requisição. A rota usa o padrão registrado e fica vazia quando nenhuma rota foi selecionada. Os eventos de acesso omitem valores do formulário, parâmetros da URL, cookies e tokens.
+
+## Etapa 7 • Instalação e avisos
+
+Com o arquivo Compose definido como na primeira execução, use `docker compose up --build --wait`. A [migração 007](../migrations/007_avisos.sql) acrescenta revisões, assinaturas e fila. Os horários já cadastrados continuam válidos. A reversão elimina a fila e as assinaturas. Faça uma cópia antes de atualizar. Em restaurações de teste, deixe VAPID desativado para evitar avisos reais.
+
+**Sem push.** Deixe as duas variáveis VAPID vazias. O aplicativo continua instalável e a lista Hoje funciona com os avisos bloqueados ou indisponíveis. Use localhost no computador. Para os celulares, sirva a mesma origem por HTTPS com certificado confiável, preserve o cabeçalho Host e encaminhe `/eventos` sem acumular a resposta no proxy. Não publique a porta do PostgreSQL. O Compose local publica apenas a aplicação em loopback e não inclui o proxy.
+
+**Com push.** Em uma instalação nova, gere a chave uma vez e guarde-a junto dos segredos do servidor. Substitua o endereço de exemplo por um contato do operador. Os comandos abaixo pressupõem que o arquivo privado da primeira execução existe. Não repita se já houver configuração VAPID.
+
+```sh
+test -f deploy/.env && ! grep -q '^VAPID_' deploy/.env && (
+  umask 077
+  printf 'VAPID_PRIVATE_KEY=%s\n' "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"
+  printf 'VAPID_EMAIL=%s\n' 'operador@example.org'
+) >> deploy/.env
+docker compose up --build --wait
+```
+
+A chave privada usa 32 bytes em base64url sem preenchimento. O servidor deriva a chave pública. Configuração parcial ou inválida impede a inicialização. O aplicativo aceita endpoints HTTPS de Google FCM, Mozilla, Apple e subdomínios de notify.windows.com. A saída do servidor precisa alcançar o provedor. Ao trocar a chave, remova a assinatura anterior no navegador e ative novamente. Proteja o banco e seus backups, que contêm os endereços e as chaves das assinaturas.
+
+### Demonstração nos dois celulares
+
+1. Abra a URL HTTPS e instale pelo menu do navegador ou por **Compartilhar → Adicionar à Tela de Início**. Abra pelo ícone e entre com duas contas da mesma família. Em **Instalação e avisos**, ative os avisos em cada aparelho. A escolha vale até desativar, sair ou expirar a sessão.
+2. Com dados de teste, agende uma tarefa para Mel cinco minutos à frente no fuso da família, atribua a João e escolha dois minutos de antecedência. Confira a atualização em Hoje nos dois aparelhos. Com a tela bloqueada, confira o lembrete de João, sem nome, medicamento ou dose. Abra o aviso e consulte Hoje.
+3. Registre a conclusão na conta de João. Confira o aviso de Ana e a autoria na agenda. Sem atribuição, o lembrete vai para todos os responsáveis ativos inscritos. As conclusões e atividades avulsas avisam os outros responsáveis uma vez por operação e aparelho.
+4. Desative os avisos e recuse a permissão no navegador. Confira outra pendência. Em modo avião, verifique a indicação de desconexão e o bloqueio de gravações. Na outra conta, adie o aviso. Reconecte e confira o novo horário. Se um formulário estiver aberto, conclua ou feche a edição para ver a alteração. Nenhuma gravação é reenviada automaticamente.
+5. Feche e reabra sem rede. Apenas a interface estática deve carregar. O [service worker](../internal/web/static/sw.js) guarda a página inicial sem dados, o JavaScript, os dois ícones e o manifesto. Uma tela que já estava aberta pode mostrar os últimos dados em memória, com aviso de desatualização.
+
+### Diagnóstico
+
+O [fluxo SSE](../internal/web/eventos.go) envia apenas `atualizar`. O cliente consulta Hoje ao receber o evento, ao voltar ao primeiro plano, na reconexão e a cada 30 segundos com a página visível. Em caso de desconexão, volta a verificar em quatro segundos. Para atualizar manualmente, toque em **DiÁUrio**. Isso descarta edições abertas.
+
+A [fila](../internal/avisos/fila.go) verifica os lembretes a cada dez segundos e grava as conclusões na transação da atividade. Um aviso vale 15 minutos. A cada tentativa, a fila confere a sessão e o vínculo ativo. Para lembretes, também confere o horário, a atribuição e a ausência de conclusão. Uma reserva dura um minuto. Falhas de rede, HTTP 408, 429 e 5xx admitem até cinco tentativas no total. HTTP 404 ou 410 do provedor remove a assinatura. Os registros de fila são limpos um dia depois do vencimento.
+
+```sh
+docker compose logs --tail 100 app
+docker compose exec db psql -U diaurio -c 'SELECT estado, count(*), min(proxima) FROM app.avisos GROUP BY estado'
+```
+
+Procure por `entrega de aviso`, status, atraso em segundos e tentativa. Um sucesso do provedor indica aceite. A entrega pode atrasar, falhar ou se repetir se o processo parar entre o envio e a gravação do resultado. O navegador usa o identificador da fila para substituir repetições da mesma notificação. Consulte Hoje antes de agir. O registro não comprova o cuidado físico.
+
+O [teste de instalação](../tests/e2e/instalacao.cjs) usa um perfil temporário do Chrome, instala e remove a PWA e injeta dois eventos de push localmente. O [teste de família](../tests/e2e/familia.cjs) cobre sincronização, recusa e reconexão. Aguarde um minuto entre execuções do teste de família para respeitar o limite de cadastros e entradas. Os testes não substituem a demonstração em aparelhos reais.

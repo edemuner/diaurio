@@ -33,12 +33,12 @@ func TestFamilias(t *testing.T) {
 	if err = migrations.Up(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	h := web.Application(db, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := web.WithPush(db, slog.New(slog.NewTextHandler(io.Discard, nil)), "chave-de-teste")
 	type fields = map[string]string
 	request := func(cookie *http.Cookie, path string, data any) *httptest.ResponseRecorder {
 		method := "POST"
 		var body io.Reader
-		if path == "/hoje" || strings.HasPrefix(path, "/doses?") || strings.HasPrefix(path, "/atividades?") {
+		if path == "/hoje" || path == "/avisos" && data == nil || strings.HasPrefix(path, "/doses?") || strings.HasPrefix(path, "/atividades?") {
 			method = "GET"
 		} else {
 			content, _ := json.Marshal(data)
@@ -174,6 +174,7 @@ func TestFamilias(t *testing.T) {
 	t.Run("Medicamentos", func(t *testing.T) {
 		testDoses(t, db, request, g.ID, id, ana, joao, bia)
 	})
+	t.Run("Avisos", func(t *testing.T) { testPush(t, db, request, g.ID, id, ana, joao, bia) })
 	if _, err := db.Exec("UPDATE app.membros SET ativo=false WHERE familia_id=$1 AND NOT administrador", g.ID); err != nil {
 		t.Fatal(err)
 	}

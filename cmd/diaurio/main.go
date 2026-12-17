@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/edemuner/diaurio/internal/agenda"
+	"github.com/edemuner/diaurio/internal/avisos"
 	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/web"
 	"github.com/edemuner/diaurio/migrations"
@@ -76,8 +78,16 @@ func run(log *slog.Logger) string {
 			}
 		}
 	}()
+	push, err := avisos.Configure(os.Getenv("VAPID_PRIVATE_KEY"), os.Getenv("VAPID_EMAIL"))
+	if err != nil {
+		return "configuração VAPID inválida"
+	}
+	if push.Public != "" {
+		go (avisos.Queue{DB: db, Log: log, Send: push.Send}).Run(ctx)
+	}
 	server := &http.Server{
-		Addr: ":8080", Handler: web.Application(db, log),
+		BaseContext: func(net.Listener) context.Context { return ctx },
+		Addr:        ":8080", Handler: web.WithPush(db, log, push.Public),
 		ReadTimeout: 10 * time.Second, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second,
 		IdleTimeout: time.Minute, ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelError),
 	}

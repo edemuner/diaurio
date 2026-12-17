@@ -40,6 +40,17 @@ D23. Em 16/12/2026, o solicitante pediu a implementação da etapa 5, Agenda, se
 
 D24. Em 16/12/2026, o solicitante pediu o início da próxima fase, a etapa 6, Medicamentos, sem ressalvas adicionais. Conforme D09 e D17, a entrega cobre tratamentos por cão, horários com término, revisão da última administração, disputa pela dose, reconciliação explícita e histórico. A sincronização automática e o envio de avisos seguem na etapa 7.
 
+D25. Em 16/12/2026, o solicitante pediu o início da etapa 7, PWA e avisos, sem ressalvas adicionais. Conforme D05, D06 e D09, a entrega inclui instalação, atualização automática de Hoje, bloqueio de escrita offline, reconexão, lembretes e avisos de conclusão. A validação em celulares reais permanece necessária antes do piloto.
+
+## Detalhes de implementação da etapa 7
+
+Em 16/12/2026, adotamos as escolhas abaixo para executar D25. Elas complementam D05 e D06. As preferências individuais por tipo de aviso ficam para a evolução do MVP.
+
+- Cada sessão pode ativar Web Push no próprio navegador. Várias sessões permitem vários aparelhos. Vincular a assinatura à sessão permite encerrar os avisos ao sair ou redefinir a senha. Ao entrar novamente, é preciso reativar. A configuração VAPID é opcional para que Hoje funcione sem serviço de push.
+- O lembrete vai para a pessoa designada ou, sem atribuição, para todos os responsáveis ativos com avisos habilitados. A conclusão de tarefa ou dose e os registros de refeição ou passeio avisam os demais responsáveis. Um lote gera um aviso por aparelho para evitar repetições. O texto genérico reduz a exposição na tela bloqueada.
+- A fila persiste no PostgreSQL. A operação identifica a conclusão e o horário do aviso distingue adiamentos. Assumir e liberar uma dose não geram novos lembretes. O prazo de 15 minutos limita avisos antigos após indisponibilidade. Expirar um aviso mantém intacta a pendência em Hoje.
+- Cada conexão SSE compara a revisão das famílias ativas a cada dois segundos no banco. Essa leitura simples atende ao grupo inicial e evita manter uma conexão dedicada com o banco por navegador. A carga cresce com as abas abertas. Se necessário, reavaliar LISTEN/NOTIFY. A reposição periódica da agenda e a passagem do tempo também aparecem na consulta de reserva a cada 30 segundos.
+
 ## Detalhes de implementação da etapa 6
 
 Em 16/12/2026, adotamos as escolhas abaixo para executar D24. Elas complementam D23 e mantêm as decisões anteriores.
