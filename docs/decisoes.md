@@ -42,6 +42,16 @@ D24. Em 16/12/2026, o solicitante pediu o início da próxima fase, a etapa 6, M
 
 D25. Em 16/12/2026, o solicitante pediu o início da etapa 7, PWA e avisos, sem ressalvas adicionais. Conforme D05, D06 e D09, a entrega inclui instalação, atualização automática de Hoje, bloqueio de escrita offline, reconexão, lembretes e avisos de conclusão. A validação em celulares reais permanece necessária antes do piloto.
 
+D26. Em 16/12/2026, o solicitante pediu o início da etapa 8, Despesas, sem ressalvas adicionais. Conforme D09 e D17, a entrega cobre lançamentos individuais e compartilhados, data local, categoria, pagador, rateio e total mensal em Hoje. Relatórios e recorrência seguem para a evolução do MVP.
+
+## Detalhes de implementação da etapa 8
+
+Em 16/12/2026, adotamos as escolhas abaixo para executar D26. Elas complementam o plano e preservam as decisões anteriores.
+
+- Guardar o valor em centavos inteiros evita arredondar frações de centavo. A entrada em reais aceita até nove dígitos inteiros e duas casas decimais. O rateio igual distribui o resto, um centavo por cão em ordem crescente de UUID. A ordem de seleção pode mudar entre aparelhos. Uma compra com menos centavos que cães pode gerar cotas de zero.
+- A data civil da compra pode ser retroativa e vai até o dia da família. Somar uma vez por compra evita multiplicar o total pelo número de cães. Hoje mostra o mês local corrente e a consulta por mês permite conferir compras anteriores sem carregar o histórico inteiro a cada atualização.
+- O pagador deve ser membro ativo no lançamento e pode ser diferente do autor autenticado. A operação compartilhada com os outros domínios garante reenvio por família e autor, atualiza Hoje e preserva a autoria. Compras separadas com chaves distintas podem ter dados iguais. Não há aviso de conclusão de cuidado para despesas.
+
 ## Detalhes de implementação da etapa 7
 
 Em 16/12/2026, adotamos as escolhas abaixo para executar D25. Elas complementam D05 e D06. As preferências individuais por tipo de aviso ficam para a evolução do MVP.

@@ -15,6 +15,7 @@ import (
 	"github.com/edemuner/diaurio/internal/agenda"
 	"github.com/edemuner/diaurio/internal/avisos"
 	"github.com/edemuner/diaurio/internal/caes"
+	"github.com/edemuner/diaurio/internal/despesas"
 	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/rotina"
 	"github.com/edemuner/diaurio/internal/saude"
@@ -30,6 +31,7 @@ var script string
 var assets embed.FS
 
 type application struct {
+	expenses   despesas.Service
 	pushKey    string
 	healthcare saude.Service
 	schedule   agenda.Service
@@ -50,7 +52,16 @@ func WithPush(db *sql.DB, log *slog.Logger, public string) http.Handler {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	a := &application{pushKey: public, healthcare: saude.Service{DB: db}, schedule: agenda.Service{DB: db}, routine: rotina.Service{DB: db}, dogs: caes.Service{DB: db, Dir: "/fotos"}, service: familia.Service{DB: db}, log: log}
+	a := &application{
+		expenses:   despesas.Service{DB: db},
+		pushKey:    public,
+		healthcare: saude.Service{DB: db},
+		schedule:   agenda.Service{DB: db},
+		routine:    rotina.Service{DB: db},
+		dogs:       caes.Service{DB: db, Dir: "/fotos"},
+		service:    familia.Service{DB: db},
+		log:        log,
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health(db.PingContext))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -75,6 +86,8 @@ func WithPush(db *sql.DB, log *slog.Logger, public string) http.Handler {
 	mux.HandleFunc("POST /avisos", a.handle)
 	mux.HandleFunc("POST /avisos/desativar", a.handle)
 	mux.HandleFunc("GET /hoje", a.handle)
+	mux.HandleFunc("GET /despesas", a.handle)
+	mux.HandleFunc("POST /despesas", a.handle)
 	mux.HandleFunc("GET /doses", a.handle)
 	mux.HandleFunc("GET /atividades", a.handle)
 	mux.HandleFunc("POST /atividades", a.handle)
@@ -108,7 +121,7 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch r.URL.Path {
-		case "/avisos", "/tratamentos", "/doses", "/atividades", "/tarefas", "/ocorrencias":
+		case "/despesas", "/avisos", "/tratamentos", "/doses", "/atividades", "/tarefas", "/ocorrencias":
 		default:
 			var err error
 			fields, err = readFields(w, r)
@@ -200,6 +213,16 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 			return nil, err
 		}
 		return nil, avisos.Subscribe(ctx, s.DB, current.Value, subscription)
+	case "/despesas":
+		if r.Method == http.MethodGet {
+			q := r.URL.Query()
+			return a.expenses.List(ctx, user, q.Get("familia"), q.Get("mes"))
+		}
+		var expense despesas.Request
+		if err := readObject(w, r, 128<<10, &expense); err != nil {
+			return nil, err
+		}
+		return a.expenses.Register(ctx, user, expense)
 	case "/tratamentos":
 		var treatment saude.Treatment
 		if err := readObject(w, r, 8192, &treatment); err != nil {

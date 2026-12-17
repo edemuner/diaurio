@@ -16,15 +16,16 @@ type home struct {
 }
 
 type group struct {
-	Agenda  []agenda.Occurrence `json:"agenda"`
-	People  []familia.Member    `json:"membros"`
-	ID      string              `json:"id"`
-	Name    string              `json:"nome"`
-	Zone    string              `json:"fuso"`
-	Today   string              `json:"hoje"`
-	Admin   bool                `json:"administrador"`
-	Members []string            `json:"responsaveis"`
-	Dogs    []dog               `json:"caes"`
+	Expenses int64               `json:"gastos_centavos"`
+	Agenda   []agenda.Occurrence `json:"agenda"`
+	People   []familia.Member    `json:"membros"`
+	ID       string              `json:"id"`
+	Name     string              `json:"nome"`
+	Zone     string              `json:"fuso"`
+	Today    string              `json:"hoje"`
+	Admin    bool                `json:"administrador"`
+	Members  []string            `json:"responsaveis"`
+	Dogs     []dog               `json:"caes"`
 }
 
 // O formato público é independente do JSON de perfil persistido no banco.
@@ -72,6 +73,10 @@ func (a *application) loadHome(ctx context.Context, user string) (home, error) {
 		h := group{ID: g.ID, Name: g.Name, Zone: g.Zone, Today: today, Admin: g.Admin, People: g.Members, Dogs: make([]dog, 0, len(dogs))}
 		for _, member := range g.Members {
 			h.Members = append(h.Members, member.Name)
+		}
+		h.Expenses, err = a.expenses.Total(ctx, user, g.ID, now.In(loc))
+		if err != nil {
+			return home{}, err
 		}
 		h.Agenda, err = a.schedule.List(ctx, user, g.ID, now.In(loc))
 		if err != nil {

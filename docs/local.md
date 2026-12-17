@@ -215,3 +215,18 @@ docker compose exec db psql -U diaurio -c 'SELECT estado, count(*), min(proxima)
 Procure por `entrega de aviso`, status, atraso em segundos e tentativa. Um sucesso do provedor indica aceite. A entrega pode atrasar, falhar ou se repetir se o processo parar entre o envio e a gravação do resultado. O navegador usa o identificador da fila para substituir repetições da mesma notificação. Consulte Hoje antes de agir. O registro não comprova o cuidado físico.
 
 O [teste de instalação](../tests/e2e/instalacao.cjs) usa um perfil temporário do Chrome, instala e remove a PWA e injeta dois eventos de push localmente. O [teste de família](../tests/e2e/familia.cjs) cobre sincronização, recusa e reconexão. Aguarde um minuto entre execuções do teste de família para respeitar o limite de cadastros e entradas. Os testes não substituem a demonstração em aparelhos reais.
+
+## Etapa 8 • Despesas
+
+Faça uma cópia do banco e dos arquivos antes de atualizar. Com o Compose configurado como na primeira execução, rode `docker compose up --build --wait`. A [migração 008](../migrations/008_despesas.sql) cria despesas e rateios. Reabra a PWA para carregar a nova interface. A reversão da migração é bloqueada se houver despesas. Para voltar à versão anterior com dados, restaure a cópia anterior em ambiente isolado e confira os lançamentos posteriores antes de trocar de instalação.
+
+### Conferir um mês com duas contas
+
+1. Em uma família de teste com três cães, abra **Hoje** com Ana e João. Abaixo dos cartões, confira o mês e o total inicial de R$ 0,00. Em **Ver gastos**, confira a mensagem de mês vazio.
+2. Com Ana, toque em **Nova despesa**. Informe `90,02`, mantenha a data sugerida, escolha **Ração**, indique João em **Quem pagou**, marque os três cães e toque em **Salvar despesa**. A data sugerida e o limite de hoje seguem o fuso da família.
+3. Confira R$ 90,02 nas duas telas. Em **Ver gastos**, veja quem pagou, quem registrou e as parcelas de R$ 30,01, R$ 30,01 e R$ 30,00. O desempate usa a ordem dos identificadores dos cães. Cada compra entra uma vez no total.
+4. Com João, registre R$ 3,50 de petiscos só para Mel no último dia do mês anterior. O total atual deve continuar em R$ 90,02. Em **Ver gastos**, escolha o mês anterior e toque em **Consultar**. Confira a compra integral de Mel. Em outra família, confira que os lançamentos não aparecem.
+
+O valor aceita vírgula ou ponto, até nove dígitos antes do separador e até duas casas decimais. Digite sem separar milhares. A compra é definitiva nesta versão. Confira os dados antes de salvar. Se perder a resposta, repita os mesmos dados no formulário ainda aberto. Reabrir gera uma nova chave e pode duplicar a despesa. Se já fechou o formulário, consulte o mês antes de tentar novamente.
+
+O [contrato HTTP](../api/openapi.yaml) descreve `POST /despesas`, `GET /despesas?familia=…&mes=AAAA-MM` e o campo `gastos_centavos` de cada família em Hoje. O total corrente é atualizado com a consulta de Hoje. Para atualizar um extrato aberto, toque em **Consultar**. Compras retroativas de outros meses não alteram o total atual. O [teste de integração](../migrations/despesas_test.go) usa o mesmo instante em dois fusos na virada do ano e confere o primeiro e o último dia de janeiro.

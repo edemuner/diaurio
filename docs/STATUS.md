@@ -2,7 +2,7 @@
 
 Atualizado em 16/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5, 6 e 7 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Na etapa 7, falta a demonstração nos celulares da família.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5, 6 e 7 verificadas localmente e no GitHub Actions. Etapas 2, 3, 3.1 e 8 verificadas localmente. Na etapa 7, falta a demonstração nos celulares da família.
 
 ## Concluído
 
@@ -118,6 +118,15 @@ Atualizado em 16/12/2026.
 
 Instalar nos dois celulares da família por HTTPS e validar a entrega real pelo provedor com VAPID, incluindo o lembrete antecipado e o aviso de conclusão. Repetir a recusa da permissão, a consulta de pendências e a reconexão nos aparelhos. A entrega pode falhar ou atrasar. Confira Hoje antes de agir. O registro não comprova que o cuidado aconteceu.
 
+## Etapa 8 • Despesas
+
+- Em 16/12/2026, conforme [D26](decisoes.md), a [migração 008](../migrations/008_despesas.sql) adicionou as compras e as cotas por cão. Hoje mostra o total do mês local da família. **Ver gastos** permite consultar o mês escolhido, o pagador, a autoria e o rateio. Veja o [guia de atualização e demonstração](local.md) e o [contrato HTTP](../api/openapi.yaml).
+- No [Playwright](../tests/e2e/familia.cjs), a 375 × 760 nos temas claro e escuro, Ana registrou R$ 90,02 de ração pagos por João para três cães. Após perder a resposta, o reenvio recuperou a mesma operação. A tela de João atualizou automaticamente. O extrato mostrou uma compra com cotas de R$ 30,01, R$ 30,01 e R$ 30,00. Os R$ 3,50 de Mel em 31/12/2023 apareceram apenas no mês escolhido. A terceira conta não teve acesso. Passaram também instalação e avisos simulados no Chrome.
+- Os [testes de valores e datas](../internal/despesas/despesas_test.go) e a [integração com PostgreSQL](../migrations/despesas_test.go) conferiram precisão, sobra de centavos, seleção repetida, duas ordens de envio simultâneas, conflito de chave, recusa de pagador externo e reversão do pedido misto. Às 00h30 UTC de 01/01/2024, a consulta em UTC incluiu os dois lançamentos de janeiro e em UTC−3 incluiu apenas o de dezembro.
+- Em duas famílias da mesma conta, a compra de 17/12 foi recusada onde ainda era 16/12. O servidor rejeitou uma compra com cães dos dois grupos. Conferimos respostas 200, 400, 401, 403, 404, 409 e 415 contra o OpenAPI. Os logs de acesso omitiram valores, categorias e parâmetros da consulta.
+- No Compose descartável, a reversão e a reaplicação da migração passaram em uma transação sem despesas. Com compras, a reversão foi bloqueada. Após recriar o contêiner da aplicação, todas as somas dos rateios coincidiram com os valores gravados.
+- Passaram `go vet ./...`, `go test -race -count=1 ./...` com PostgreSQL, a validação do OpenAPI e das referências, os links locais e `git diff --check`. O `sh deploy/check.sh` terminou com código 0 e verificou reinício, pausa do banco e recuperação com respostas 200, 503 e 200.
+
 ## Próxima etapa
 
-**8 — Despesas.** Registrar uma compra compartilhada, conferir o rateio de centavos e o total mensal na virada do mês.
+**9 — Piloto familiar.** Antes do piloto, concluir a [demonstração nos celulares](local.md#demonstração-nos-dois-celulares) da etapa 7. Preparar backup, restauração em instalação limpa, comparação da exportação, testes de acessibilidade e reprodução de um dia com duas contas e três cães.

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.7.0
+  version: 0.8.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
@@ -389,6 +389,79 @@ paths:
                 peso: {type: string, description: 'De 0,001 a 999,999 kg com ponto ou vírgula'}
       responses:
         '200': {$ref: '#/components/responses/Sucesso'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '409': {$ref: '#/components/responses/Conflito'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
+  /despesas:
+    get:
+      summary: Consulta as compras e os rateios de um mês da família
+      description: Ordem decrescente de data civil. O total soma cada despesa uma vez. Sem lançamentos, devolve zero e uma lista vazia.
+      security: [{sessao: []}]
+      parameters:
+        - in: query
+          name: familia
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: mes
+          required: true
+          schema: {type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', example: '2026-12'}
+      responses:
+        '200':
+          description: Gastos em centavos de real
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total_centavos, despesas]
+                properties:
+                  total_centavos: {type: integer, format: int64, minimum: 0}
+                  despesas:
+                    type: array
+                    items: {$ref: '#/components/schemas/Despesa'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '503': {$ref: '#/components/responses/Falha'}
+    post:
+      summary: Registra uma compra para um ou vários cães
+      description: >-
+        Até 128 KiB. O autor vem da sessão. Pagador e cães pertencem à família.
+        A divisão é igual em centavos, com o resto distribuído por UUID crescente dos cães.
+        Reenvie a mesma chave e os mesmos campos para recuperar a operação.
+        A ordem dos cães é indiferente. Alterar outros dados com a mesma chave, família e autor gera conflito.
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [familia, chave, valor, data, categoria, pagador, caes]
+              properties:
+                familia: {type: string, format: uuid}
+                chave: {type: string, pattern: '^[a-f0-9]{32}$'}
+                valor:
+                  type: string
+                  description: Reais acima de zero, sem separador de milhares.
+                  pattern: '^[0-9]{1,9}([.,][0-9]{1,2})?$'
+                  example: '90,02'
+                data: {type: string, format: date, description: Data civil da compra até hoje no fuso da família}
+                categoria: {$ref: '#/components/schemas/CategoriaDespesa'}
+                pagador: {type: string, format: uuid, description: Identificador de membro ativo}
+                caes:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: {type: string, format: uuid}
+      responses:
+        '200': {$ref: '#/components/responses/Operacao'}
         '400': {$ref: '#/components/responses/Dados'}
         '401': {$ref: '#/components/responses/Autenticacao'}
         '403': {$ref: '#/components/responses/Origem'}
@@ -793,12 +866,13 @@ components:
           items: {$ref: '#/components/schemas/Familia'}
     Familia:
       type: object
-      required: [id, nome, fuso, hoje, administrador, responsaveis, membros, agenda, caes]
+      required: [id, nome, fuso, hoje, administrador, responsaveis, membros, agenda, gastos_centavos, caes]
       properties:
         id: {type: string, format: uuid}
         nome: {type: string}
         fuso: {type: string, example: America/Sao_Paulo}
         hoje: {type: string, format: date, description: Dia local da família}
+        gastos_centavos: {type: integer, format: int64, minimum: 0, description: Total das compras do mês local de hoje em centavos de real}
         administrador: {type: boolean}
         responsaveis: {type: array, items: {type: string}}
         membros:
@@ -816,6 +890,28 @@ components:
         caes:
           type: array
           items: {$ref: '#/components/schemas/Cao'}
+    CategoriaDespesa:
+      type: string
+      enum: [Ração, Petiscos, Medicamentos, Consultas veterinárias, Vacinas, Exames, Banhos e tosas, Brinquedos, Acessórios, Outros]
+    Despesa:
+      type: object
+      required: [operacao, data, categoria, pagador, autor, centavos, rateios]
+      properties:
+        operacao: {type: string, format: uuid}
+        data: {type: string, format: date}
+        categoria: {$ref: '#/components/schemas/CategoriaDespesa'}
+        pagador: {type: string, description: Nome de quem pagou}
+        autor: {type: string, description: Nome de quem registrou}
+        centavos: {type: integer, format: int64, minimum: 1, maximum: 99999999999}
+        rateios:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [cao, centavos]
+            properties:
+              cao: {type: string, format: uuid}
+              centavos: {type: integer, format: int64, minimum: 0}
     Repeticao:
       type: string
       enum: [unica, diaria, semanal, intervalo]

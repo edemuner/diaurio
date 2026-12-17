@@ -38,7 +38,7 @@ function showError(form, message, name) {
   if (previous) clearError(previous.form)
   clearError(form)
   const alert = notice('error', message)
-  const field = name && form.elements.namedItem(name)
+  const field = name === 'caes' ? form.querySelector('[name=caes]') : name && form.elements.namedItem(name)
   if (!field?.closest('label')) {
     form.querySelector('button').before(alert)
     alert.focus()
@@ -65,6 +65,7 @@ document.addEventListener('invalid', event => {
   if (field.validity.typeMismatch) message = 'Informe um e-mail válido.'
   if (field.validity.rangeOverflow || field.validity.badInput) message = 'Informe uma data válida até hoje.'
   if (field.type === 'number' && !field.validity.valueMissing) message = 'Informe um número inteiro.'
+  if (field.type === 'month') message = 'Escolha um mês até o mês atual.'
   if (field.type === 'datetime-local' && field.validity.badInput) message = 'Informe uma data e hora válidas.'
   showError(field.form, message, field.name)
 }, true)
@@ -483,9 +484,96 @@ function schedule(view, group) {
   }
 }
 
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const reais = cents => brl.format(cents / 100)
+const monthLabel = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const monthName = month => monthLabel.format(new Date(month + '-01T00:00:00Z'))
+
+function newExpense(group) {
+  const dialog = panel('Nova despesa')
+  const form = clone('expense').firstElementChild
+  dialog.append(form)
+  const fields = form.elements
+  fields.familia.value = group.id
+  fields.chave.value = key()
+  fields.data.max = fields.data.value = group.hoje
+  for (const person of group.membros) fields.pagador.add(new Option(person.nome, person.id))
+  fields.pagador.value = snapshot.usuario
+  const choices = form.querySelector('fieldset')
+  for (const dog of group.caes) {
+    const label = element('label', dog.nome)
+    label.className = 'check'
+    const check = document.createElement('input')
+    check.type = 'checkbox'
+    check.name = 'caes'
+    check.value = dog.id
+    check.checked = group.caes.length === 1
+    label.prepend(check)
+    choices.append(label)
+  }
+  choices.onchange = () => clearError(form)
+}
+
+async function expensesPanel(group) {
+  const dialog = panel('Gastos')
+  const view = clone('month')
+  const form = view.querySelector('form')
+  const month = form.elements.mes
+  month.max = month.value = group.hoje.slice(0, 7)
+  const report = view.querySelector('.report')
+  const dogs = new Map(group.caes.map(dog => [dog.id, dog.nome]))
+  dialog.append(view)
+  async function load() {
+    clearError(form)
+    const mes = month.value
+    report.replaceChildren(element('p', 'Consultando gastos…'))
+    try {
+      const data = await api('/despesas?' + new URLSearchParams({familia: group.id, mes}))
+      const list = element('ol', '')
+      list.className = 'entries'
+      for (const item of data.despesas) {
+        const row = element('li', '')
+        row.append(element('strong', item.categoria + ' · ' + reais(item.centavos)),
+          item.data.split('-').reverse().join('/'),
+          element('span', 'Pago por ' + item.pagador + ' · Registro de ' + item.autor))
+        for (const share of item.rateios) {
+          const line = element('div', '')
+          line.className = 'share'
+          line.append(element('span', dogs.get(share.cao)), element('span', reais(share.centavos)))
+          row.append(line)
+        }
+        list.append(row)
+      }
+      const total = element('p', 'Total de ' + monthName(mes))
+      total.append(element('strong', reais(data.total_centavos)))
+      report.replaceChildren(total, list.children.length ? list : element('p', 'Nenhuma despesa neste mês.'))
+    } catch (error) {
+      if (error.status === 401) return account(notice('error', error.message))
+      report.replaceChildren()
+      showError(form, error.message, error.field)
+    }
+  }
+  form.onsubmit = event => {
+    event.preventDefault()
+    event.stopPropagation()
+    perform(load)
+  }
+  await load()
+}
+
+function expenses(view, group) {
+  const box = view.querySelector('.expenses')
+  if (!group.caes.length) return box.remove()
+  box.querySelector('h3').textContent = 'Gastos de ' + monthName(group.hoje.slice(0, 7))
+  box.querySelector('strong').textContent = reais(group.gastos_centavos)
+  box.querySelector('.add').onclick = () => newExpense(group)
+  box.querySelector('.list').onclick = () => perform(() => expensesPanel(group))
+}
+
 function family(group) {
   const view = clone('group')
   schedule(view, group)
+  expenses(view, group)
   view.querySelector('h2 span').textContent = group.nome
   view.querySelector('.name').textContent = group.nome
   view.querySelector('.name + small').textContent = group.fuso
@@ -614,6 +702,10 @@ async function submit(form) {
   let result
   try {
     const body = photo ? data : Object.fromEntries(data)
+    if (path === '/despesas') {
+      body.valor = body.valor.trim()
+      body.caes = data.getAll('caes')
+    }
     for (const name of ['horas', 'antecedencia', 'versao']) {
       if (Object.hasOwn(body, name)) body[name] = Number(body[name])
     }
@@ -655,6 +747,8 @@ async function submit(form) {
       return home('Família criada.')
     case '/caes':
       return home('Cão cadastrado.')
+    case '/despesas':
+      return home('Despesa registrada em ' + monthName(data.get('data').slice(0, 7)) + '.')
     case '/tratamentos':
       return home('Tratamento cadastrado.')
     case '/doses':

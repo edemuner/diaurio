@@ -72,7 +72,7 @@ async function checkSignup(page, form, name, email) {
 
 async function account(browser, name, link = base) {
   const context = await browser.newContext({
-    viewport: { width: 375, height: 760 }, colorScheme: name === 'João' ? 'dark' : 'light'
+    viewport: { width: 375, height: 760 }, locale: 'pt-BR', colorScheme: name === 'João' ? 'dark' : 'light'
   })
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
@@ -344,6 +344,79 @@ async function medication(ana, joao, bia, group) {
   console.log('Tratamento, disputa da dose, retomada e histórico único verificados.')
 }
 
+async function expenses(ana, joao, bia, group) {
+  const dialog = page => page.getByRole('dialog')
+  const total = page => page.locator('.expenses > strong')
+  assert.match(await total(ana).innerText(), /R\$\s0,00/)
+  await ana.getByText('Nova despesa').click()
+  const form = dialog(ana).locator('form')
+  assert.equal(await form.getByLabel('Data da compra').inputValue(), group.hoje)
+  await form.getByLabel('Categoria').selectOption('Ração')
+  await form.getByLabel('Quem pagou').selectOption({ label: 'João' })
+  await form.getByLabel('Valor total').fill('1,001')
+  const save = form.getByText('Salvar despesa')
+  await save.click()
+  await checkField(ana, form, 'valor', 'Informe um valor positivo')
+  await form.getByLabel('Valor total').fill('90,02')
+  await save.click()
+  await form.getByText('Selecione pelo menos um cão.').waitFor()
+  for (const dog of group.caes) await form.getByLabel(dog.nome).check()
+  assert.equal(await form.getByRole('alert').count(), 0)
+  if (process.env.SCREENSHOT_DIR) await ana.screenshot({ path: process.env.SCREENSHOT_DIR + '/despesa.png' })
+
+  let operation
+  await ana.route('**/despesas', async route => {
+    const response = await route.fetch()
+    assert.equal(response.status(), 200)
+    operation = (await response.json()).operacao
+    await route.abort()
+  }, { times: 1 })
+  await save.click()
+  await form.getByRole('alert').filter({ hasText: 'conexão' }).waitFor()
+  const [retry] = await Promise.all([ana.waitForResponse(base + '/despesas'), save.click()])
+  assert.ok(operation)
+  assert.equal((await retry.json()).operacao, operation)
+  await ana.getByText(/Despesa registrada em/).waitFor()
+  await total(joao).filter({ hasText: /90,02/ }).waitFor()
+  assert.match(await total(bia).innerText(), /R\$\s0,00/)
+  const query = '/despesas?familia=' + group.id + '&mes=' + group.hoje.slice(0, 7)
+  assert.equal((await bia.request.get(base + query)).status(), 404)
+  await joao.getByText('Ver gastos').click()
+  const report = dialog(joao)
+  const row = report.locator('li')
+  await row.getByText('Pago por João · Registro de Ana').waitFor()
+  assert.equal(await row.count(), 1)
+  assert.match(await row.innerText(), /Ração · R\$\s90,02/)
+  const dogs = [...group.caes].sort((a, b) => a.id.localeCompare(b.id))
+  for (const [i, dog] of dogs.entries()) {
+    assert.match(await row.locator('.share').filter({ hasText: dog.nome }).innerText(), i < 2 ? /30,01/ : /30,00/)
+  }
+  assert.ok(await report.evaluate(el => el.scrollWidth <= el.clientWidth))
+  if (process.env.SCREENSHOT_DIR) await joao.screenshot({ path: process.env.SCREENSHOT_DIR + '/gastos.png' })
+  await report.getByLabel('Mês da compra').fill('2023-12')
+  await report.getByText('Consultar').click()
+  await report.getByText('Nenhuma despesa neste mês.').waitFor()
+  await report.getByText('Fechar').click()
+
+  await joao.getByText('Nova despesa').click()
+  const previous = dialog(joao)
+  await previous.getByLabel('Data da compra').fill('2023-12-31')
+  await previous.getByLabel('Valor total').fill('3,50')
+  await previous.getByLabel('Categoria').selectOption('Petiscos')
+  await previous.getByLabel('Mel').check()
+  await previous.getByText('Salvar despesa').click()
+  await joao.getByText('Despesa registrada em dezembro de 2023.').waitFor()
+  assert.match(await total(joao).innerText(), /90,02/)
+  await joao.getByText('Ver gastos').click()
+  await report.getByText(/Total de/).waitFor()
+  await report.getByLabel('Mês da compra').fill('2023-12')
+  await report.getByText('Consultar').click()
+  await row.locator('.share').filter({ hasText: /Mel.*R\$\s3,50/ }).waitFor()
+  assert.match(await row.innerText(), /31\/12\/2023/)
+  await report.getByText('Fechar').click()
+  console.log('Gastos, rateio, autoria, reenvio, atualização remota e consulta de outro mês verificados.')
+}
+
 async function pwa(ana, joao) {
   await joao.evaluate(() => navigator.serviceWorker.ready.then(() => true))
   const session = await joao.context().newCDPSession(joao)
@@ -524,6 +597,7 @@ async function test() {
     await routine(ana, joao, bia, familias[0])
     await agenda(ana, joao, bia, familias[0])
     await medication(ana, joao, bia, familias[0])
+    await expenses(ana, joao, bia, familias[0])
     await pwa(ana, joao)
     await joao.getByText('Sair').click()
     await joao.getByText('Primeiro acesso').waitFor()

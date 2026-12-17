@@ -118,7 +118,7 @@ func (s Service) Register(ctx context.Context, user string, r Request) (Result, 
 	})
 }
 
-// Execute autoriza a escrita e coordena a chave de reenvio de rotina e agenda.
+// Execute autoriza a escrita e coordena a chave de reenvio dos domínios da família.
 // A função só roda no primeiro envio e participa da mesma transação.
 func (s Service) Execute(ctx context.Context, user, group, key string, request any, write func(tx *sql.Tx, zone, operation string) error) (Result, error) {
 	var result Result

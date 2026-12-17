@@ -58,6 +58,15 @@ input,select,textarea{margin-top:.4rem;scroll-margin-block:4rem 12rem;background
 .agenda h3{font-size:1.06rem}
 .scheduled{display:grid;gap:.25rem;margin:.6rem 0;padding:.75rem;border-radius:.7rem;border:1px solid #79928c}
 .scheduled .actions{margin:.35rem 0 0}
+.expenses{padding-top:1rem}
+.expenses>strong,.report p strong{display:block;font-size:1.45rem;font-variant-numeric:tabular-nums}
+fieldset{border:1px solid #79928c;border-radius:.6rem;min-width:0;margin:0 0 .8rem}
+fieldset .check{margin:.2rem 0}
+.month{display:flex;flex-wrap:wrap;align-items:end;gap:.5rem}
+.month label{flex:auto;min-width:0;margin:0}
+.month .error{width:100%}
+.share{display:flex;gap:.75rem;justify-content:space-between;font-variant-numeric:tabular-nums}
+.share:first-of-type{border-top:1px solid #79928c;margin-top:.5rem}
 .batch{width:100%;margin-top:.8rem}
 .latest,.entries,.choices{display:grid;gap:.55rem;font-size:.94rem}
 .latest div,.choice,.entries li{background:var(--success-bg);color:var(--success);border-radius:.6rem;padding:.65rem}
@@ -126,6 +135,10 @@ button:disabled{opacity:.65;cursor:wait}
 <div class="agenda"><header><h3>Agenda</h3><button type="button" class="secondary">Nova tarefa</button></header><p></p></div>
 <button type="button" class="batch secondary">Registrar para vários</button>
 <div class="dogs"></div>
+<div class="expenses">
+<h3></h3><strong></strong>
+<div class="actions"><button class="add">Nova despesa</button><button class="list secondary">Ver gastos</button></div>
+</div>
 <details><summary>Cadastrar cão</summary>
 <form action="/caes" method="post" enctype="multipart/form-data">
 <input type="hidden" name="familia"><input type="hidden" name="chave">
@@ -171,6 +184,31 @@ button:disabled{opacity:.65;cursor:wait}
 <header><h2 id="panel-title" tabindex="-1"></h2>
 <button type="button" class="secondary">Fechar</button></header>
 </dialog>
+</template>
+<template id="expense">
+<form method="post" action="/despesas">
+<input type="hidden" name="familia"><input type="hidden" name="chave">
+<label>Valor total (R$)<input name="valor" inputmode="decimal" placeholder="90,00" required></label>
+<label>Data da compra<input name="data" type="date" required></label>
+<label>Categoria<select name="categoria" required>
+<option value="">Escolha a categoria</option>
+<option>Ração</option><option>Petiscos</option><option>Medicamentos</option>
+<option>Consultas veterinárias</option><option>Vacinas</option><option>Exames</option>
+<option>Banhos e tosas</option><option>Brinquedos</option><option>Acessórios</option><option>Outros</option>
+</select></label>
+<label>Quem pagou<select name="pagador" required></select></label>
+<fieldset><legend>Cães</legend>
+<small>O valor será dividido igualmente entre os cães selecionados. A diferença será de até um centavo.</small>
+</fieldset>
+<button>Salvar despesa</button>
+</form>
+</template>
+<template id="month">
+<form class="month">
+<label>Mês da compra<input name="mes" type="month" placeholder="AAAA-MM" required></label>
+<button>Consultar</button>
+</form>
+<div class="report" aria-live="polite"></div>
 </template>
 <template id="activity">
 <form method="post" action="/atividades">

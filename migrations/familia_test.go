@@ -38,7 +38,7 @@ func TestFamilias(t *testing.T) {
 	request := func(cookie *http.Cookie, path string, data any) *httptest.ResponseRecorder {
 		method := "POST"
 		var body io.Reader
-		if path == "/hoje" || path == "/avisos" && data == nil || strings.HasPrefix(path, "/doses?") || strings.HasPrefix(path, "/atividades?") {
+		if path == "/hoje" || path == "/avisos" && data == nil || strings.HasPrefix(path, "/doses?") || strings.HasPrefix(path, "/atividades?") || strings.HasPrefix(path, "/despesas?") {
 			method = "GET"
 		} else {
 			content, _ := json.Marshal(data)
@@ -174,6 +174,7 @@ func TestFamilias(t *testing.T) {
 	t.Run("Medicamentos", func(t *testing.T) {
 		testDoses(t, db, request, g.ID, id, ana, joao, bia)
 	})
+	t.Run("Despesas", func(t *testing.T) { testExpenses(t, db, request, g.ID, today, ana, joao, bia) })
 	t.Run("Avisos", func(t *testing.T) { testPush(t, db, request, g.ID, id, ana, joao, bia) })
 	if _, err := db.Exec("UPDATE app.membros SET ativo=false WHERE familia_id=$1 AND NOT administrador", g.ID); err != nil {
 		t.Fatal(err)
@@ -182,6 +183,7 @@ func TestFamilias(t *testing.T) {
 		t.Fatal("acesso inativo")
 	}
 	check(request(joao, "/atividades?cao="+id, nil), 404)
+	check(request(joao, "/despesas?familia="+g.ID+"&mes="+today[:7], nil), 404)
 	check(request(joao, "/sair", fields{}), 200)
 	check(request(joao, "/convidar", group), 401)
 	s := familia.Service{DB: db}
