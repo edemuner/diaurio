@@ -230,3 +230,9 @@ Faça uma cópia do banco e dos arquivos antes de atualizar. Com o Compose confi
 O valor aceita vírgula ou ponto, até nove dígitos antes do separador e até duas casas decimais. Digite sem separar milhares. A compra é definitiva nesta versão. Confira os dados antes de salvar. Se perder a resposta, repita os mesmos dados no formulário ainda aberto. Reabrir gera uma nova chave e pode duplicar a despesa. Se já fechou o formulário, consulte o mês antes de tentar novamente.
 
 O [contrato HTTP](../api/openapi.yaml) descreve `POST /despesas`, `GET /despesas?familia=…&mes=AAAA-MM` e o campo `gastos_centavos` de cada família em Hoje. O total corrente é atualizado com a consulta de Hoje. Para atualizar um extrato aberto, toque em **Consultar**. Compras retroativas de outros meses não alteram o total atual. O [teste de integração](../migrations/despesas_test.go) usa o mesmo instante em dois fusos na virada do ano e confere o primeiro e o último dia de janeiro.
+
+## Etapa 9 • Piloto familiar
+
+Consulte o [guia do piloto](piloto.md) para fazer uma cópia criptografada, restaurar o banco e as fotos em outro projeto e comparar as exportações. Não há migração nova. Faça o backup antes de atualizar com `docker compose up --build --wait`. Feche todas as abas da PWA e reabra. Em cada família, use **Atalhos da família → Mais → Baixar ZIP**. O arquivo contém dados privados.
+
+Para executar o ensaio descartável com o Chrome, siga o [roteiro automatizado](piloto.md#ensaio-automatizado). A [demonstração nos dois celulares](#demonstração-nos-dois-celulares) continua necessária antes do uso real.

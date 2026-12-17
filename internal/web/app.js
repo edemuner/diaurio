@@ -570,6 +570,55 @@ function expenses(view, group) {
   box.querySelector('.list').onclick = () => perform(() => expensesPanel(group))
 }
 
+async function download(group, box) {
+  const status = box.querySelector('[role=status]')
+  status.textContent = 'Preparando arquivo…'
+  try {
+    const response = await fetch('/exportacao?' + new URLSearchParams({familia: group.id}), {
+      signal: AbortSignal.timeout(120000)
+    })
+    if (response.status === 401) return account(notice('error', 'Entre novamente.'))
+    if (!response.ok) {
+      status.textContent = (await response.json()).message
+      return
+    }
+    const blob = await response.blob()
+    if (blob.type !== 'application/zip') throw new Error()
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = 'diaurio-' + group.hoje + '.zip'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+    status.textContent = 'Arquivo pronto. Confira os downloads do aparelho.'
+  } catch {
+    status.textContent = 'Não foi possível baixar o arquivo. Confira a conexão e tente novamente.'
+  }
+}
+
+function navigation(view, group) {
+  const nav = view.querySelector('nav')
+  nav.setAttribute('aria-label', 'Atalhos de ' + group.nome)
+  view.querySelector('.shortcuts').onclick = () => {
+    nav.querySelector('button').focus()
+    nav.scrollIntoView({block: 'end'})
+  }
+  for (const [title, selector] of [
+    ['Hoje', 'h2'], ['Cães', '.dogs'], ['Agenda', '.agenda h3'],
+    ['Gastos', '.expenses h3'], ['Mais', '.name']
+  ]) {
+    const target = view.querySelector(selector)
+    if (!target) continue
+    target.tabIndex = -1
+    const button = element('button', title)
+    button.className = 'secondary'
+    button.onclick = () => {
+      target.focus({preventScroll: true})
+      target.scrollIntoView({block: 'start'})
+    }
+    nav.append(button)
+  }
+}
+
 function family(group) {
   const view = clone('group')
   schedule(view, group)
@@ -592,6 +641,12 @@ function family(group) {
   const fields = view.querySelector('form[action="/caes"]').elements
   fields.chave.value = key()
   fields.nascimento.max = group.hoje
+  navigation(view, group)
+  const box = view.querySelector('.export')
+  box.querySelector('button').onclick = async () => {
+    await perform(() => download(group, box))
+    box.querySelector('button').focus()
+  }
   return view
 }
 

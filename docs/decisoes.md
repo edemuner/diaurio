@@ -44,6 +44,17 @@ D25. Em 16/12/2026, o solicitante pediu o início da etapa 7, PWA e avisos, sem 
 
 D26. Em 16/12/2026, o solicitante pediu o início da etapa 8, Despesas, sem ressalvas adicionais. Conforme D09 e D17, a entrega cobre lançamentos individuais e compartilhados, data local, categoria, pagador, rateio e total mensal em Hoje. Relatórios e recorrência seguem para a evolução do MVP.
 
+D27. Em 17/12/2026, o solicitante confirmou a execução da etapa 9, Piloto familiar, conforme D07 e D09. O escopo inclui exportação por família, backup diário criptografado, restauração isolada com comparação de dados e anexos, acessibilidade e ensaio de um dia com dois responsáveis e três cães. A demonstração nos celulares da etapa 7 continua necessária para o piloto real.
+
+## Detalhes de implementação da etapa 9
+
+Em 17/12/2026, adotamos as escolhas abaixo para executar D27. Elas complementam D04 e D07 e preservam as decisões anteriores.
+
+- Um ZIP por família usa uma única visão do banco para que JSON, CSV e fotos correspondam ao mesmo estado. Um download por tabela poderia misturar instantes distintos. Qualquer membro ativo pode exportar os dados compartilhados, incluindo os nomes necessários para interpretar a autoria. O ZIP exige espaço temporário no servidor e no aparelho. É preciso protegê-lo depois do download.
+- Parar o app durante a cópia interrompe as escritas, inclusive a fila e o agendador. A família perde acesso nesse intervalo. Copiar os volumes em horários distintos poderia deixar fotos ausentes. Usamos o dump lógico do PostgreSQL e o arquivo do volume de fotos, cifrados juntos com chave pública GPG. Isso permite manter a chave de recuperação fora do servidor. O operador escolhe o destino externo e programa a execução. A retenção de 30 dias segue como proposta, sem exclusão automática.
+- Restaurar em volumes novos permite revisar a cópia sem sobrescrever a origem. Reativar sessões e convites poderia devolver acesso já revogado depois da cópia. A restauração encerra sessões e remove convites pendentes, assinaturas e fila de avisos. Os responsáveis precisam entrar e habilitar os avisos novamente. O [guia do piloto](piloto.md) descreve os passos de conferência.
+- A barra inferior fica no fim do conteúdo de cada família, com acesso pelo topo. No teste de 320 pixels, a barra fixa encobriu parte da ação de conclusão. Manter a barra no fluxo da página libera a área de toque e exige um atalho para chegar às ações rapidamente.
+
 ## Detalhes de implementação da etapa 8
 
 Em 16/12/2026, adotamos as escolhas abaixo para executar D26. Elas complementam o plano e preservam as decisões anteriores.

@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.8.0
+  version: 0.9.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
-    exceto os recursos estáticos, as fotos e o fluxo SSE.
+    exceto os recursos estáticos, as fotos, a exportação e o fluxo SSE.
     O cabeçalho X-Request-ID permite localizar cada resposta no log.
 paths:
   /healthz:
@@ -395,6 +395,34 @@ paths:
         '404': {$ref: '#/components/responses/Indisponivel'}
         '409': {$ref: '#/components/responses/Conflito'}
         '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
+  /exportacao:
+    get:
+      summary: Baixa os registros e as fotos de uma família do membro ativo
+      description: >-
+        ZIP privado com arquivos JSON e CSV em UTF-8 para familia, membros, caes,
+        pesagens, operacoes, tarefas, ocorrencias, medicamentos, tratamentos,
+        atividades, despesas e rateios. As fotos JPEG ficam em fotos/.
+        Instantes em UTC, datas civis em AAAA-MM-DD, doses em texto decimal,
+        valores em centavos e pesos em gramas. Sem credenciais, convites ou assinaturas.
+        Uma foto ausente ou corrompida impede a geração do arquivo.
+      security: [{sessao: []}]
+      parameters:
+        - in: query
+          name: familia
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Exportação da família
+          headers:
+            X-Request-ID: {$ref: '#/components/headers/RequestID'}
+            Content-Disposition: {schema: {type: string}}
+          content:
+            application/zip:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
         '503': {$ref: '#/components/responses/Falha'}
   /despesas:
     get:

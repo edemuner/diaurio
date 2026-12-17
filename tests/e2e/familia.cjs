@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 
 const base = process.env.BASE_URL || 'http://localhost:8080'
 const password = randomUUID()
+const emails = new WeakMap()
 
 async function checkField(page, form, name, message) {
   const field = form.locator('[name="' + name + '"]')
@@ -44,6 +45,7 @@ async function checkSignup(page, form, name, email) {
   const invalid = await submit()
   assert.equal(invalid.status, 400)
   await checkField(page, form, 'senha', message)
+  await audit(page)
   assert.ok(await form.locator('button').evaluate(button => button.getBoundingClientRect().bottom <= innerHeight))
   assert.equal(await field.inputValue(), '')
   assert.equal(await form.locator('[name=nome]').inputValue(), name)
@@ -80,6 +82,7 @@ async function account(browser, name, link = base) {
   await page.goto(link)
   await page.evaluate(() => { window.initialDocument = document })
   const email = randomUUID() + '@example.org'
+  emails.set(page, email)
   if (link !== base) await page.locator('.info').waitFor()
   if (name === 'Ana') {
     const signup = page.locator('form[action="/cadastro"]')
@@ -295,6 +298,7 @@ async function medication(ana, joao, bia, group) {
   for (const page of [ana, joao]) {
     await dialog(page).getByText('Mel · Teste M · 0,125 mL').waitFor()
     await dialog(page).getByText('Sem registro').waitFor()
+    await audit(page)
     assert.ok(await dialog(page).evaluate(el => el.scrollWidth <= el.clientWidth &&
       document.documentElement.scrollWidth <= innerWidth))
     if (process.env.SCREENSHOT_DIR) {
@@ -456,6 +460,53 @@ async function pwa(ana, joao) {
   console.log('Manifesto, cache estático, recusa de push, SSE, modo offline e reconexão verificados.')
 }
 
+async function audit(page) {
+  if (!process.env.PILOT_DIR) return
+  if (!await page.evaluate(() => !!window.axe)) {
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+  }
+  const problems = await page.evaluate(async () => {
+    const result = await axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']})
+    return result.violations.map(v => [v.id, v.nodes.map(n => [n.target, n.failureSummary])])
+  })
+  assert.deepEqual(problems, [])
+}
+
+async function exportFamily(ana, joao, bia, group) {
+  for (const page of [ana, joao]) {
+    await page.emulateMedia({colorScheme: page === ana ? 'light' : 'dark'})
+    await page.setViewportSize({width: 320, height: 680})
+    await page.evaluate(() => scrollTo(0, 0))
+    await audit(page)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const nav = page.getByRole('navigation', {name: 'Atalhos de Casa Verde'})
+    await page.getByRole('button', {name: /Atalhos da família/}).press('Enter')
+    assert.ok(await nav.getByRole('button', {name: 'Hoje'}).evaluate(node => node === document.activeElement))
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    assert.ok(await page.locator('h2.name').evaluate(node => node === document.activeElement))
+    await page.setViewportSize({width: 375, height: 760})
+  }
+  const url = base + '/exportacao?familia=' + group.id
+  assert.equal((await bia.request.get(url)).status(), 404)
+  const [download] = await Promise.all([
+    joao.waitForEvent('download'), joao.getByRole('button', {name: 'Baixar ZIP'}).click()
+  ])
+  assert.equal(download.suggestedFilename(), 'diaurio-' + group.hoje + '.zip')
+  const response = await ana.request.get(url)
+  assert.equal(response.status(), 200)
+  assert.equal(response.headers()['cache-control'], 'no-store')
+  assert.equal(response.headers()['content-type'], 'application/zip')
+  const fs = require('node:fs')
+  assert.deepEqual(await response.body(), fs.readFileSync(await download.path()))
+  if (process.env.PILOT_DIR) {
+    await download.saveAs(process.env.PILOT_DIR + '/antes.zip')
+    fs.writeFileSync(process.env.PILOT_DIR + '/conta.json',
+      JSON.stringify({email: emails.get(ana), senha: password}), {flag: 'wx', mode: 0o600})
+  }
+  console.log('Navegação por teclado, exportação e isolamento verificados.')
+}
+
 async function test() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
@@ -599,6 +650,7 @@ async function test() {
     await medication(ana, joao, bia, familias[0])
     await expenses(ana, joao, bia, familias[0])
     await pwa(ana, joao)
+    await exportFamily(ana, joao, bia, familias[0])
     await joao.getByText('Sair').click()
     await joao.getByText('Primeiro acesso').waitFor()
     assert.equal((await joao.request.get(base + photo)).status(), 401)

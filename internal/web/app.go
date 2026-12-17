@@ -86,6 +86,7 @@ func WithPush(db *sql.DB, log *slog.Logger, public string) http.Handler {
 	mux.HandleFunc("POST /avisos", a.handle)
 	mux.HandleFunc("POST /avisos/desativar", a.handle)
 	mux.HandleFunc("GET /hoje", a.handle)
+	mux.HandleFunc("GET /exportacao", a.handle)
 	mux.HandleFunc("GET /despesas", a.handle)
 	mux.HandleFunc("POST /despesas", a.handle)
 	mux.HandleFunc("GET /doses", a.handle)
@@ -136,7 +137,7 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 		a.failure(w, r, err)
 		return
 	}
-	if r.PathValue("id") == "" {
+	if r.PathValue("id") == "" && r.URL.Path != "/exportacao" {
 		if data == nil {
 			data = map[string]bool{"ok": true}
 		}
@@ -198,6 +199,8 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 		return nil, nil
 	}
 	switch r.URL.Path {
+	case "/exportacao":
+		return nil, a.download(w, r, user)
 	case "/avisos/desativar":
 		return nil, avisos.Unsubscribe(ctx, s.DB, current.Value)
 	case "/avisos":

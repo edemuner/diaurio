@@ -1,8 +1,8 @@
 # Estado do DiÁUrio
 
-Atualizado em 16/12/2026.
+Atualizado em 17/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Na etapa 7, falta a demonstração nos celulares da família.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Etapa 9 com ensaio local. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
 
 ## Concluído
 
@@ -128,6 +128,20 @@ Instalar nos dois celulares da família por HTTPS e validar a entrega real pelo 
 - Passaram `go vet ./...`, `go test -race -count=1 ./...` com PostgreSQL, a validação do OpenAPI e das referências, os links locais e `git diff --check`. O `sh deploy/check.sh` terminou com código 0 e verificou reinício, pausa do banco e recuperação com respostas 200, 503 e 200.
 - A [execução 49944239228](https://github.com/edemuner/diaurio/actions/runs/49944239228) do GitHub Actions passou no commit `ceec155` com o mesmo script de integração.
 
-## Próxima etapa
+## Etapa 9 • Piloto familiar
 
-**9 — Piloto familiar.** Antes do piloto, concluir a [demonstração nos celulares](local.md#demonstração-nos-dois-celulares) da etapa 7. Preparar backup, restauração em instalação limpa, comparação da exportação, testes de acessibilidade e reprodução de um dia com duas contas e três cães.
+- Em 17/12/2026, conforme [D27](decisoes.md), implementamos [exportação por família](../internal/exportacao/exportacao.go), [backup criptografado](../deploy/backup.sh) e [restauração isolada](../deploy/restaurar.sh). Sem migração nova. Veja o [guia do piloto](piloto.md) e o [contrato HTTP](../api/openapi.yaml).
+- No [Chrome](../tests/e2e/familia.cjs), Ana e João acompanharam três cães, registraram pesagens, refeições, passeios, tarefa, uma administração fictícia e duas despesas. A terceira conta, de outra família, recebeu 404. O reenvio após perda de resposta preservou os registros. Os dois responsáveis baixaram o mesmo conteúdo.
+- A primeira auditoria no Chrome a 320 × 680 identificou que a barra fixa deixava apenas 11,4 pixels de altura disponíveis em um botão de conclusão. A barra agora fica no fim de cada família, com atalho pelo topo. Na repetição, o axe-core não apontou violações nas regras executadas em Hoje, na revisão de dose e no cadastro com erro, nos temas claro e escuro. Conferimos foco, teclado, descrição do erro e largura da página.
+- Em projetos Compose descartáveis, copiamos o PostgreSQL e as fotos com a aplicação parada e ciframos o pacote com GPG. A recuperação em volumes novos conferiu os hashes das fotos. Após nova entrada, a [comparação](../tests/e2e/comparar.py) confirmou ZIPs idênticos byte a byte, com 12 pares JSON e CSV, quatro pesagens, dez atividades, fotos, autoria e somas dos rateios. Um arquivo truncado e a tentativa de restaurar sobre um projeto existente foram recusados.
+- Com a mesma conta em duas famílias, a data era 17/12 em São Paulo e 18/12 em Pacific/Kiritimati. A criação da segunda família e de um cão nesse grupo não alterou o ZIP da primeira. A família vazia exportou listas vazias e cabeçalhos CSV. Conferimos a proteção de texto iniciado por sinal de fórmula e a ausência de parâmetros nos logs.
+- Na instalação restaurada, simulamos foto ausente e arquivo com conteúdo alterado. A exportação retornou 503 nos dois casos e voltou a entregar o ZIP original com 200 após repor o JPEG correto.
+- No primeiro teste de integração, a comparação tentou usar um membro desativado pelo cenário de avisos. A comparação passou para antes dessa desativação e o teste de acesso após a perda do vínculo exige 404.
+- Em 17/12/2026, o [ensaio automatizado](../tests/e2e/piloto.sh) terminou com código 0, incluindo instalação da PWA, dois avisos simulados, verificação de sessões encerradas e repetição da restauração com comparação de ZIPs. O [teste de integração da exportação](../migrations/exportacao_test.go) e a suíte com PostgreSQL e detector de corridas passaram em `sh deploy/check.sh`, com reinício e respostas de saúde 200, 503 e 200.
+- Passaram também `go vet ./...`, formatação dos arquivos Go, sintaxe dos scripts e do JavaScript, configuração do Compose, validação do OpenAPI e referências, links locais e `git diff --check`.
+
+## Antes do uso real
+
+1. Concluir a [demonstração nos dois celulares](local.md#demonstração-nos-dois-celulares) com HTTPS e VAPID. Repetir a navegação com leitor de tela e fonte ampliada. O Chrome simulou as notificações. Falta confirmar a entrega pelo provedor.
+2. Configurar a chave pública e o destino externo do servidor, programar o [backup diário](piloto.md#backup-diário) e verificar uma recuperação a partir desse destino. O ensaio usou um diretório local temporário. A retenção de 30 dias aguarda decisão.
+3. Registrar o resultado de [um dia com dois responsáveis](piloto.md#um-dia-com-dois-responsáveis). Conferir pendências e autoria com os dois responsáveis. O aplicativo registra informações e não comprova que o cuidado aconteceu. A evolução após o MVP segue fora desta etapa.

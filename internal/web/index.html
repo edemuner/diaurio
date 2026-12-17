@@ -90,6 +90,17 @@ form[action="/atividades"] button{width:100%}
 #device[open]{background:var(--paper);padding:.25rem 1rem 1rem;border-radius:1rem}
 button:disabled{opacity:.65;cursor:wait}
 [hidden]{display:none!important}
+html{scroll-padding-block:3.5rem 5rem}
+nav{display:flex;flex-wrap:wrap;background:var(--paper);border-top:1px solid #79928c;padding:.35rem 0 calc(.35rem + env(safe-area-inset-bottom))}
+nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:.84rem}
+.shortcuts{margin-top:.45rem;padding:.4rem .6rem;min-height:44px;font-size:.88rem}
+@media(max-width:360px){
+  .counts{grid-template-columns:1fr}
+  .counts span{display:flex;justify-content:space-between}
+  .counts span+span{border:0}
+}
+.export{border-top:1px solid #79928c;margin-top:1rem;padding-top:1rem}
+.export p{font-size:.92rem;margin:.5rem 0}
 </style>
 <body>
 <header><h1><a href="/" data-home>DiÁUrio</a></h1>
@@ -131,7 +142,9 @@ button:disabled{opacity:.65;cursor:wait}
 <button>Criar família</button></form></section>
 </template>
 <template id="group">
+<div class="group">
 <section><h2>Hoje · <span></span></h2>
+<button class="secondary shortcuts">Atalhos da família ↓</button>
 <div class="agenda"><header><h3>Agenda</h3><button type="button" class="secondary">Nova tarefa</button></header><p></p></div>
 <button type="button" class="batch secondary">Registrar para vários</button>
 <div class="dogs"></div>
@@ -155,7 +168,13 @@ button:disabled{opacity:.65;cursor:wait}
 <button>Salvar cão</button></form></details></section>
 <section><h2 class="name"></h2><small></small><p>Responsáveis</p>
 <ul></ul>
-<form method="post" action="/convidar"><input type="hidden" name="familia"><button>Criar convite</button></form></section>
+<form method="post" action="/convidar"><input type="hidden" name="familia"><button>Criar convite</button></form>
+<div class="export"><h3>Exportar dados da família</h3>
+<p>O ZIP contém o histórico, dados de saúde, gastos e fotos desta família em JSON, CSV e JPEG. Guarde o arquivo em local privado.</p>
+<button type="button" class="secondary">Baixar ZIP</button>
+<p role="status"></p></div></section>
+<nav></nav>
+</div>
 </template>
 <template id="dog">
 <article>

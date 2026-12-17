@@ -47,6 +47,7 @@ Desde a etapa 3.3, um binário Go serve o HTML inicial, CSS, JavaScript e a API 
       agenda/               recorrências, ocorrências e atribuições
       avisos/               fila, Web Push e eventos SSE
       despesas/             lançamentos e rateios
+      exportacao/           dados e fotos de uma família em ZIP
       web/                  rotas, autenticação HTTP e composição de Hoje
       infra/                configuração, conexão e arquivos
     web/{templates,static}/ componentes, CSS, JavaScript e PWA
@@ -101,7 +102,7 @@ Cada linha deve resultar em uma demonstração reproduzível.
 | 6. Medicamentos | Criar tratamento com término. Dois celulares disputam a mesma dose. Apenas um assume e apenas uma administração aparece no histórico |
 | 7. PWA e avisos | Instalar nos aparelhos da família, testar offline, reconexão, lembrete antecipado e aviso de conclusão. Recusar push e continuar vendo pendências |
 | 8. Despesas | Registrar compra compartilhada, verificar rateio de centavos e total mensal na virada do mês |
-| 9. Piloto familiar | Restaurar backup em instalação limpa, comparar exportação, testar acessibilidade e reproduzir um dia completo com duas contas e três cães |
+| 9. Piloto familiar | [Restaurar backup em instalação limpa, comparar exportação, testar acessibilidade e reproduzir um dia completo com duas contas e três cães](piloto.md) |
 
 ### Etapa 3.1 • Observabilidade básica (verificada localmente)
 
