@@ -8,7 +8,7 @@ A primeira entrega deve responder, numa única tela, quais cães comeram hoje, q
 
 ## 2. Experiência e fluxos
 
-Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Histórico no cartão de cada cão e visão conjunta em Hoje. Família, preferências e exportação em Mais. Exemplo fictício da tela inicial de um celular em 15/12/2026 às 08:30.
+Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Histórico no cartão de cada cão e visão conjunta em Hoje. Família e exportação em Mais. O botão **Configurações** dará acesso às preferências conforme [D33 e D34](decisoes.md). Exemplo fictício da tela inicial de um celular em 15/12/2026 às 08:30.
 
     Hoje                              Família
     1 atrasada    2 pendentes    4 concluídas
@@ -27,7 +27,7 @@ Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Hist�
     Próximo • passeio às 09:00 • João
     Dezembro • R$ 320,00
 
-- **Primeiro uso.** Criar conta, família e fuso. Cadastrar os cães e compartilhar convite temporário de uso único. A segunda pessoa entra com a própria conta, confere o grupo e aceita. Ambos passam a ver o mesmo histórico.
+- **Primeiro uso planejado.** Criar conta e entrar automaticamente. Criar uma família ou entrar em uma existente por convite. Cadastrar os cães e compartilhar convite temporário de uso único. A segunda pessoa entra com a própria conta, confere o grupo e aceita. Ambos passam a ver o mesmo histórico.
 - **Rotina.** Tocar na ação do cartão e salvar com hora atual e responsável autenticado. Meta de dois toques para passeio individual. Em lote, selecionar cães e conferir porções individuais. Mostrar o último registro de cada um e destacar possíveis repetições antes de salvar.
 - **Medicação.** Cadastrar o tratamento conforme informado pelo responsável. Gerar horários por cão. Ao abrir um horário, buscar estado atualizado e mostrar cão, medicamento, dose, última administração e responsável. Oferecer “Vou administrar” para sinalizar aos demais quem assumiu. Confirmar somente depois de realizar. Se houver interrupção, manter o estado visível até reconciliação explícita. Nunca concluir por tempo decorrido. Uma dose por confirmação.
 - **Agenda.** Escolher cão, responsável, início, repetição diária, semanal ou por intervalo, fim opcional e antecedência. Adiar altera o próximo aviso daquela ocorrência, preservando o horário original. Concluir atualiza Hoje e o histórico. Exibir atrasadas de dias anteriores.
@@ -134,6 +134,36 @@ Para aceitar, conferir no navegador o 400 do cadastro e o sucesso após correç�
 ### Verificações gerais
 
 **Testes contínuos.** Usar testes de tabela em Go com relógio controlado para idade, recorrência, fuso, dose e rateio. Rodar integração com PostgreSQL real, duas conexões concorrentes, migrações e falha induzida no meio do lote. Testar rotas com httptest e fluxos com Playwright em dois contextos. Executar go test -race e testes de integração na integração contínua. Validar push e instalação em celulares reais antes do piloto.
+
+### Próximo item de desenvolvimento • DBeaver local
+
+Conforme [D28](decisoes.md), configurar o serviço `db` em `deploy/compose.override.yaml` com o mapeamento `127.0.0.1:15432:5432`. Atualizar o [guia local](local.md) para carregar os dois arquivos do Compose explicitamente e documentar a conexão pelo DBeaver sem incluir senhas.
+
+Para aceitar, liberar a porta usada pelo encaminhador temporário e iniciar o ambiente de desenvolvimento sem o contêiner auxiliar. Consultar `app.caes` pelo DBeaver com banco e usuário `diaurio`. Repetir após reiniciar o ambiente, conferir a preservação dos dados e a resposta de `/healthz`. Verificar que apenas o endereço de loopback publica a porta no desenvolvimento e que o Compose base continua sem publicar a porta do banco.
+
+### Tarefas seguintes • Mensagens de erro
+
+1. **Mostrar somente o erro da tentativa atual ([D29](decisoes.md)).** Ao iniciar uma tentativa em **Entrar** ou **Primeiro acesso**, limpar o alerta anterior e as marcações de erro do campo, inclusive se a validação ocorrer no navegador. Preservar os dados seguros já digitados e avisos independentes, como a falta de conexão. No teste de navegador, falhar no login e depois no cadastro, repetir na ordem inversa e conferir que só o erro atual está visível e recebe foco. Após o sucesso, nenhum erro anterior deve permanecer.
+2. **Explicar causas conhecidas ([D30](decisoes.md)).** Identificar no servidor o conflito específico de e-mail duplicado em `POST /cadastro`. Vincular a resposta HTTP 409 ao campo de e-mail e orientar a pessoa, por exemplo, “Este e-mail já está cadastrado. Entre com ele ou use outro e-mail para criar uma conta.” Revisar as demais mensagens genéricas e usar a causa confirmada em cada operação. Se a causa for desconhecida, orientar o próximo passo sem especular. Atualizar o [contrato HTTP](../api/openapi.yaml) e testar na API e no navegador que a mensagem corresponde ao motivo e que outros conflitos 409 mantêm suas próprias orientações.
+
+### Tarefas seguintes • Cadastro e senha
+
+1. **Entrar automaticamente após o cadastro ([D31](decisoes.md)).** Iniciar a sessão na resposta de sucesso de `POST /cadastro`. Abrir Hoje sem pedir as credenciais novamente. Se houver convite pendente, abrir a confirmação da família e aguardar o aceite. Testar na API e no navegador os dois caminhos, a sessão após recarregar a página e a saída. Verificar que um cadastro recusado, inclusive por e-mail duplicado, não cria sessão.
+2. **Aceitar senhas de 8 a 50 caracteres ([D32](decisoes.md)).** Atualizar a validação compartilhada pelo cadastro e pela redefinição, o rótulo e as mensagens. Nos dois fluxos, testar a aceitação de 8 e 50 caracteres e a recusa de 7 e 51, incluindo acentos e emojis. Conferir que uma senha anterior com mais de 50 caracteres continua válida para entrar.
+
+Em cada entrega, atualizar o [contrato HTTP](../api/openapi.yaml), os testes e os exemplos do [guia local](local.md), inclusive o roteiro de diagnóstico que hoje usa 8 caracteres como exemplo de senha curta.
+
+### Tarefas seguintes • Configurações e primeiro uso
+
+1. **Criar a página Configurações ([D33](decisoes.md)).** Oferecer um botão visível em Hoje, mesmo sem família, e um caminho de volta. Retirar de Hoje a seção de instalação e avisos. Na nova página, explicar separadamente como instalar o aplicativo e como receber lembretes e avisos de cuidados. Conferir os estados de instalação e de permissão, inclusive quando o servidor não envia notificações.
+2. **Mover o fuso para Configurações ([D34](decisoes.md)).** Permitir criar a família informando apenas o nome. Exibir a família e seu fuso em Configurações. Antes da implementação, definir o fuso inicial, quem pode alterá-lo e o efeito sobre as recorrências existentes. Testar duas famílias em fusos diferentes, inclusive durante a virada do dia, sem alterar os horários da outra família.
+3. **Destacar Cadastrar cão ([D35](decisoes.md)).** Sem família, mostrar a ação e explicar que uma pessoa pode criar a própria família ou entrar por convite. Após a escolha, levar ao cadastro com a família identificada. Para membros ativos, oferecer acesso direto, inclusive a quem não administra a família. Conferir com zero, um e três cães, com agenda cheia e com duas famílias. Evitar que seja preciso percorrer todos os cartões e gastos.
+
+### Tarefas seguintes • Revisão de usabilidade
+
+Conforme [D36](decisoes.md), a [fila de usabilidade](usabilidade.md) reúne os tickets, as evidências e os critérios de aceite. Começar pelas seis melhorias de prioridade alta (U01 a U06) e seguir com as sete de prioridade média (U07 a U13). Coordenar U04 com as configurações de avisos de D33 e U07 com o acesso aos cães de D35.
+
+Nos testes H01 e H02, observar dois responsáveis com três cães fictícios. Registrar os resultados antes de decidir se a seleção inicial dos cães ou o nome do histórico deve mudar.
 
 ## 7. Depois do MVP
 

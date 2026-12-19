@@ -1,8 +1,39 @@
 # Estado do DiÁUrio
 
-Atualizado em 17/12/2026.
+Atualizado em 18/12/2026.
 
 **Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
+
+## Próximos itens de desenvolvimento
+
+**Acesso local ao PostgreSQL pelo DBeaver** — aprovado em 18/12/2026 conforme [D28](decisoes.md), com implementação pendente. O [plano](plano.md) prevê publicar a porta apenas em `127.0.0.1:15432` durante o desenvolvimento.
+
+Na sessão de 18/12, uma consulta com o driver JDBC do DBeaver funcionou pelo encaminhamento temporário de quatro horas. Falta substituir esse encaminhamento pela configuração local do Compose e repetir a consulta após reiniciar o ambiente.
+
+Em seguida, executar as quatro tarefas da tela de acesso registradas em 18/12. Todas estão pendentes e têm critérios de aceite no [plano](plano.md).
+
+1. **D29. Mostrar apenas o erro da tentativa atual.** O aviso de login permaneceu visível junto ao erro de cadastro.
+2. **D30. Explicar o motivo conhecido e orientar a correção.** O cadastro com e-mail já usado retornou HTTP 409 com uma mensagem genérica. Incluir os demais casos em que o sistema conhece o motivo.
+3. **D31. Entrar automaticamente após o cadastro.** Abrir Hoje ou a confirmação do convite pendente sem pedir as credenciais de novo.
+4. **D32. Aceitar senhas de 8 a 50 caracteres.** Aplicar os limites ao cadastro e à redefinição de senha. Preservar o acesso com senhas existentes.
+
+Na sequência, tratar a navegação e o primeiro uso conforme [D33 a D35](decisoes.md). As três tarefas estão pendentes.
+
+5. **D33. Criar a página Configurações.** Incluir um botão em Hoje e separar a instalação do aplicativo das notificações.
+6. **D34. Mover o fuso horário para Configurações.** Retirar o campo de Nova família e identificar a família a que o ajuste se aplica.
+7. **D35. Facilitar o cadastro de cães.** Mostrar o caminho mesmo para quem ainda não participa de uma família.
+
+### Tickets de usabilidade
+
+Após D35, a fila inclui os 15 tickets da [revisão de 18/12](usabilidade.md). Todos estão abertos.
+
+| Tickets | Tipo | Total |
+|---|---|---|
+| [U01 a U06](usabilidade.md#prioridade-alta) | Melhoria de prioridade alta | 6 |
+| [U07 a U13](usabilidade.md#prioridade-média) | Melhoria de prioridade média | 7 |
+| [H01 e H02](usabilidade.md#validação-com-usuários) | Validação com usuários | 2 |
+
+No Chrome com dados simulados, verificamos o primeiro acesso sem família, uma família sem cães e outra com três cães. Com três pendências em uma tela de 375 × 760, **Cadastrar cão** apareceu a 2.966 pixels do topo. A revisão também reproduziu perda de rascunho e de foco em tela de 360 × 740.
 
 ## Concluído
 
