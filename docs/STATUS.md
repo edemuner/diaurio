@@ -1,33 +1,39 @@
 # Estado do DiÁUrio
 
-Atualizado em 18/12/2026.
+Atualizado em 19/12/2026.
 
 **Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2 e 3 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O próximo passo é **A1 (D28)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada. Nenhuma pendência de desenvolvimento foi encerrada pelo planejamento.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A foi implementado e verificado localmente. O próximo passo é **B1 (D33)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada.
 
-Conferimos a cobertura de D28 a D35, dos 15 tickets de D36 e das pendências das etapas 7 e 9, as dependências, as somas, os links locais e `git diff --check`. A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
+A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
+
+## Bloco A • Ambiente e acesso
+
+Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir de `09dbc34` com integração e revisão conjuntas. Sem migração de banco. Veja o [guia local](local.md) e o [contrato HTTP](../api/openapi.yaml).
+
+- **A1 (D28).** O [arquivo adicional do Compose](../deploy/compose.override.yaml) substituiu o encaminhador temporário. O banco publica somente `127.0.0.1:15432` em desenvolvimento. A configuração base não publica a porta. O driver JDBC do DBeaver, executado fora da interface gráfica, leu `app.caes` antes da troca, depois e após recriar os contêineres. A comparação confirmou o mesmo conteúdo, os volumes foram preservados e a saúde retornou 200.
+- **A2 (D29) e A3 (D30).** Os formulários de acesso mostram apenas o erro atual. O [teste no Chrome](../tests/e2e/acesso.cjs) alterna a ordem das tentativas e confere foco, validação nativa, dados seguros e aviso de rede. O e-mail duplicado recebe 409 no campo correto com orientação para entrar ou usar outro endereço. Conforme D30, o cadastro revela que o endereço está em uso, sem dados adicionais da conta.
+- **A4 (D30).** A [API](../internal/web/json.go) orienta conforme a operação, preservando a mesma resposta para recurso inexistente ou sem acesso. Os [testes de mensagens](../internal/web/json_test.go) distinguem credenciais, sessão, limites, indisponibilidade e conflitos de chave, refeição ou ocorrência. Se não puder confirmar uma gravação, confira o resultado antes de repetir.
+- **A5 (D31).** [Conta e sessão](../internal/familia/contas.go) são criadas na mesma instrução SQL. O navegador abre Hoje ou mostra a família do convite até o aceite explícito. Recarregar preserva a prévia. Voltar às famílias ou sair dispensa a prévia.
+- **A6 (D32).** Cadastro e redefinição aceitam de 8 a 50 pontos de código Unicode. O login mantém as senhas antigas. Os [testes HTTP](../internal/web/app_test.go) e de [integração](../migrations/familia_test.go) cobrem os limites de 7, 8, 50 e 51 com acentos e emojis e uma senha anterior de 256 emojis.
+
+### Verificações de 18 e 19/12
+
+- Passaram `go vet ./...`, formatação Go, sintaxe JavaScript, validação do OpenAPI, referências internas, links locais e `git diff --check`. O [script de integração](../deploy/check.sh) passou no Docker nativo com PostgreSQL, detector de corridas, reinício e saúde 200, 503 e 200. O Docker Desktop parou de responder durante compilações simultâneas. Após reiniciar o serviço e carregar a imagem testada, conferimos a página, o JavaScript, a saúde e os dados por JDBC novamente.
+- No banco descartável, dois cadastros simultâneos com o mesmo e-mail resultaram em 200 e 409, com uma única sessão. O comando de redefinição aceitou 8 e 50 caracteres, recusou 7 e 51 e preservou o acesso após as recusas. Conferimos os motivos nos logs sem os e-mails de teste.
+- No primeiro ensaio, o teste tentou reutilizar uma chave de pesagem antes de salvá-la. Na abertura offline, o Chrome também informou `navigator.onLine` verdadeiro. Ajustamos a ordem da pesagem e verificamos o aviso de falha de atualização, o bloqueio de escrita e a reconexão. Passaram os testes de [acesso](../tests/e2e/acesso.cjs), [família](../tests/e2e/familia.cjs) e [instalação](../tests/e2e/instalacao.cjs). Cobriram sessão e convite após recarga, saída, dois responsáveis, três cães, outra família isolada, autoria, reenvio, agenda, despesas, exportação e dois avisos simulados.
+- Esforço observado de A1 a A3 até a primeira implementação e checagens individuais, aproximadamente 3 min, 2 min e 1 min, respectivamente. Houve sobreposição de trabalho. Integração, revisão e publicação foram compartilhadas pelo bloco. As medições parciais não bastam para recalibrar as sessões com migração.
 
 ## Próximos itens de desenvolvimento
 
-**Acesso local ao PostgreSQL pelo DBeaver** — aprovado em 18/12/2026 conforme [D28](decisoes.md), com implementação pendente. O [plano](plano.md) prevê publicar a porta apenas em `127.0.0.1:15432` durante o desenvolvimento.
+O bloco B do [roteiro](execucao.md) cobre a navegação e o primeiro uso conforme [D33 a D35](decisoes.md).
 
-Na sessão de 18/12, uma consulta com o driver JDBC do DBeaver funcionou pelo encaminhamento temporário de quatro horas. Falta substituir esse encaminhamento pela configuração local do Compose e repetir a consulta após reiniciar o ambiente.
-
-Em seguida, executar as quatro tarefas da tela de acesso registradas em 18/12. Todas estão pendentes e têm critérios de aceite no [plano](plano.md).
-
-1. **D29. Mostrar apenas o erro da tentativa atual.** O aviso de login permaneceu visível junto ao erro de cadastro.
-2. **D30. Explicar o motivo conhecido e orientar a correção.** O cadastro com e-mail já usado retornou HTTP 409 com uma mensagem genérica. Incluir os demais casos em que o sistema conhece o motivo.
-3. **D31. Entrar automaticamente após o cadastro.** Abrir Hoje ou a confirmação do convite pendente sem pedir as credenciais de novo.
-4. **D32. Aceitar senhas de 8 a 50 caracteres.** Aplicar os limites ao cadastro e à redefinição de senha. Preservar o acesso com senhas existentes.
-
-Na sequência, tratar a navegação e o primeiro uso conforme [D33 a D35](decisoes.md). As três tarefas estão pendentes.
-
-5. **D33. Criar a página Configurações.** Incluir um botão em Hoje e separar a instalação do aplicativo das notificações.
-6. **D34. Mover o fuso horário para Configurações.** Retirar o campo de Nova família e identificar a família a que o ajuste se aplica.
-7. **D35. Facilitar o cadastro de cães.** Mostrar o caminho mesmo para quem ainda não participa de uma família.
+1. **B1 (D33). Criar a página Configurações.** Incluir um botão em Hoje e separar a instalação do aplicativo das notificações.
+2. **B2 a B4 (D34). Mover o fuso horário para Configurações.** Decidir a política de fuso, retirar o campo de Nova família e identificar a família a que o ajuste se aplica.
+3. **B5 (D35). Facilitar o cadastro de cães.** Mostrar o caminho mesmo para quem ainda não participa de uma família.
 
 ### Tickets de usabilidade
 

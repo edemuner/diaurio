@@ -151,12 +151,15 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 	cookie := &http.Cookie{Name: "__Host-diaurio", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 30 * 86400}
 	if r.URL.Path == "/cadastro" || r.URL.Path == "/entrar" {
 		if a.limited(r.RemoteAddr) {
-			return nil, familia.Busy
+			return nil, tooManyAttempts
 		}
+		var token string
+		var err error
 		if r.URL.Path == "/cadastro" {
-			return nil, s.Register(ctx, p["nome"], p["email"], p["senha"])
+			token, err = s.Register(ctx, p["nome"], p["email"], p["senha"])
+		} else {
+			token, err = s.Login(ctx, p["email"], p["senha"])
 		}
-		token, err := s.Login(ctx, p["email"], p["senha"])
 		if err != nil {
 			return nil, err
 		}

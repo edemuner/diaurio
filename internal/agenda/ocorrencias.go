@@ -42,8 +42,15 @@ type Action struct {
 
 type Conflict struct{ Current Occurrence }
 
-func (*Conflict) Error() string {
-	return "Outro registro alterou esta ocorrência. Atualize Hoje antes de continuar."
+func (c *Conflict) Error() string {
+	switch {
+	case c.Current.Done != nil:
+		return "A conclusão desta ocorrência já foi registrada. Confira o histórico antes de continuar."
+	case c.Current.Claimant != "":
+		return "Esta dose já foi assumida. Confira a reserva em Hoje antes de continuar."
+	default:
+		return "O estado desta ocorrência não corresponde ao envio. Atualize Hoje antes de continuar."
+	}
 }
 
 const occurrenceSQL = `SELECT o.id,o.cao_id,coalesce(med.nome,t.titulo),coalesce(r.nome,''),t.repeticao,t.horas,o.prevista,o.aviso,o.versao,a.instante,coalesce(u.nome,''),

@@ -23,7 +23,7 @@ async function checkField(page, form, name, message) {
 }
 
 async function checkSignup(page, form, name, email) {
-  const message = 'Use uma senha de pelo menos 12 caracteres.'
+  const message = 'Use uma senha de pelo menos 8 caracteres.'
   const submit = async () => {
     await page.keyboard.press('Tab')
     assert.ok(await form.locator('button').evaluate(button => button === document.activeElement))
@@ -41,7 +41,7 @@ async function checkSignup(page, form, name, email) {
     return { status: response.status(), id }
   }
   const field = form.locator('[name=senha]')
-  await field.fill('á'.repeat(11))
+  await field.fill('á'.repeat(7))
   const invalid = await submit()
   assert.equal(invalid.status, 400)
   await checkField(page, form, 'senha', message)
@@ -56,7 +56,7 @@ async function checkSignup(page, form, name, email) {
   await session.detach()
   const focused = nodes.find(node => node.role.value === 'textbox' &&
     node.properties.some(p => p.name === 'focused' && p.value.value))
-  assert.equal(focused.name.value, 'Senha (12 a 256 caracteres)')
+  assert.equal(focused.name.value, 'Senha (8 a 50 caracteres)')
   assert.ok(focused.description.value.includes(message))
   assert.ok(focused.properties.some(p => p.name === 'invalid' && p.value.value === 'true'))
   if (process.env.SCREENSHOT_DIR) {
@@ -67,9 +67,10 @@ async function checkSignup(page, form, name, email) {
   const valid = await submit()
   assert.equal(valid.status, 200)
   assert.notEqual(valid.id, invalid.id)
-  await page.getByRole('status').filter({ hasText: 'Conta criada.' }).waitFor()
+  await form.waitFor({ state: 'detached' })
+  await page.getByText('Sair', { exact: true }).waitFor()
   assert.equal(await page.getByRole('alert').count(), 0)
-  assert.equal(await page.locator('form[action="/entrar"] [name=email]').inputValue(), email)
+  assert.equal(await page.locator('form[action="/entrar"]').count(), 0)
 }
 
 async function account(browser, name, link = base) {
@@ -84,33 +85,31 @@ async function account(browser, name, link = base) {
   const email = randomUUID() + '@example.org'
   emails.set(page, email)
   if (link !== base) await page.locator('.info').waitFor()
+  const signup = page.locator('form[action="/cadastro"]')
   if (name === 'Ana') {
-    const signup = page.locator('form[action="/cadastro"]')
     await signup.locator('button').click()
     await checkField(page, signup, 'nome', 'Preencha este campo.')
   }
-  await page.locator('[name=nome]').fill(name)
-  for (const path of ['/cadastro', '/entrar']) {
-    const form = page.locator('form[action="' + path + '"]')
-    await form.locator('[name=email]').fill(email)
-    if (path === '/cadastro' && name !== 'Bia') {
-      await checkSignup(page, form, name, email)
-      continue
-    }
-    if (path === '/entrar' && name === 'Ana') {
-      await form.locator('[name=senha]').fill('incorreta')
-      await form.locator('button').click()
-      await form.getByRole('alert').waitFor()
-      assert.ok(await form.getByRole('alert').evaluate(alert =>
-        alert.nextElementSibling.tagName === 'BUTTON' && alert === document.activeElement))
-      assert.equal(await form.locator('[name=email]').inputValue(), email)
-      assert.equal(await form.locator('[name=senha]').inputValue(), '')
-    }
-    await form.locator('[name=senha]').fill(password)
-    await form.locator('button').click()
-    if (path === '/cadastro') await page.getByText(/Conta criada/).waitFor()
+  await signup.locator('[name=nome]').fill(name)
+  await signup.locator('[name=email]').fill(email)
+  if (name === 'Bia') {
+    await signup.locator('[name=senha]').fill(password)
+    await signup.locator('button').click()
+    await page.getByText('Sair', { exact: true }).waitFor()
+  } else {
+    await checkSignup(page, signup, name, email)
+    const destination = name === 'Ana' ? /ainda não participa/ : 'Entrar em Casa Verde?'
+    await page.getByText(destination).waitFor()
+    assert.ok(await page.evaluate(() => document === window.initialDocument))
+    const state = await (await page.request.get(base + '/hoje')).json()
+    assert.equal(state.autenticado, true)
+    assert.deepEqual(state.familias, [])
+    await page.reload()
+    await page.evaluate(() => { window.initialDocument = document })
+    await page.getByText(destination).waitFor()
+    const restored = await (await page.request.get(base + '/hoje')).json()
+    assert.deepEqual(restored, state)
   }
-  await page.getByText('Sair', { exact: true }).waitFor()
   return page
 }
 
@@ -452,7 +451,11 @@ async function pwa(ana, joao) {
   const tab = await joao.context().newPage()
   await joao.context().setOffline(true)
   await tab.goto(base)
-  await tab.getByText(/Sem conexão/).waitFor()
+  // Uma aba aberta pelo cache pode informar navigator.onLine mesmo sem alcançar o servidor.
+  const warning = tab.locator('#connection .offline')
+  await warning.waitFor()
+  assert.match(await warning.innerText(), /Sem conexão|Não foi possível atualizar os dados/)
+  await tab.getByText('Tentar novamente', { exact: true }).waitFor()
   assert.equal(await tab.locator('article').count(), 0)
   await joao.context().setOffline(false)
   await tab.getByText(/Atualização remota/).waitFor()
@@ -527,7 +530,7 @@ async function test() {
     await ana.getByText('Voltar às famílias').click()
     await ana.getByText('João', { exact: true }).waitFor()
     const bia = await account(browser, 'Bia', link)
-    await bia.getByText('Grupo ou convite indisponível.').waitFor()
+    await bia.getByRole('alert').filter({ hasText: 'Convite indisponível para esta conta. Confira o link ou peça outro convite.' }).waitFor()
     await bia.getByText('Voltar às famílias').click()
     await bia.getByText(/ainda não participa/).waitFor()
     assert.equal(await bia.getByText('Casa Verde').count(), 0)
@@ -603,6 +606,15 @@ async function test() {
         await card.getByRole('alert').filter({ hasText: 'conexão' }).waitFor()
         assert.equal(await card.locator('[name=chave]').inputValue(), key)
         assert.equal(await card.getByLabel('Peso (kg)').inputValue(), '9,125')
+        // A chave já foi gravada. Enviar outro valor deve orientar a conferir a pesagem.
+        await card.getByLabel('Peso (kg)').fill('10')
+        const [conflict] = await Promise.all([
+          ana.waitForResponse(base + '/pesagens'), card.getByText('Salvar peso').click()
+        ])
+        assert.equal(conflict.status(), 409)
+        assert.equal((await conflict.json()).code, 'chave_reutilizada')
+        await card.getByRole('alert').filter({ hasText: 'Confira a pesagem em Hoje' }).waitFor()
+        await card.getByLabel('Peso (kg)').fill('9,125')
       }
       if (name === 'Lua') {
         await ana.route('**/hoje', route => route.abort(), { times: 1 })

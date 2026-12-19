@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.9.0
+  version: 0.10.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
@@ -183,7 +183,10 @@ paths:
         '503': {$ref: '#/components/responses/Falha'}
   /cadastro:
     post:
-      summary: Cria conta sem iniciar sessão
+      summary: Cria a conta e inicia a primeira sessão
+      description: >-
+        A conta e a sessão são gravadas juntas. Nenhum cookie é enviado em caso de recusa.
+        Após o sucesso, consulte /hoje. Um convite pendente requer conferência e aceite explícito.
       requestBody:
         required: true
         content:
@@ -194,12 +197,21 @@ paths:
               properties:
                 nome: {type: string}
                 email: {type: string, format: email}
-                senha: {type: string, format: password, minLength: 12, maxLength: 256, description: De 12 a 256 caracteres}
+                senha: {type: string, format: password, minLength: 8, maxLength: 50, description: De 8 a 50 pontos de código Unicode}
       responses:
-        '200': {$ref: '#/components/responses/Sucesso'}
+        '200': {$ref: '#/components/responses/Sessao'}
         '400': {$ref: '#/components/responses/Dados'}
         '403': {$ref: '#/components/responses/Origem'}
-        '409': {$ref: '#/components/responses/Conflito'}
+        '409':
+          description: E-mail já cadastrado. O campo email recebe a orientação, sem outros dados da conta.
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Erro'}
+              example:
+                code: email_cadastrado
+                field: email
+                message: Este e-mail já está cadastrado. Entre com ele ou use outro e-mail para criar uma conta.
         '415': {$ref: '#/components/responses/Formato'}
         '429': {$ref: '#/components/responses/Limite'}
         '503': {$ref: '#/components/responses/Falha'}
@@ -215,9 +227,9 @@ paths:
               required: [email, senha]
               properties:
                 email: {type: string, format: email}
-                senha: {type: string, format: password}
+                senha: {type: string, format: password, description: Aceita senhas anteriores com mais de 50 caracteres.}
       responses:
-        '200': {$ref: '#/components/responses/Sucesso'}
+        '200': {$ref: '#/components/responses/Sessao'}
         '400': {$ref: '#/components/responses/Dados'}
         '401': {$ref: '#/components/responses/Autenticacao'}
         '403': {$ref: '#/components/responses/Origem'}
@@ -817,6 +829,21 @@ components:
             required: [operacao]
             properties:
               operacao: {type: string, format: uuid}
+    Sessao:
+      description: Sessão iniciada por 30 dias
+      headers:
+        X-Request-ID: {$ref: '#/components/headers/RequestID'}
+        Set-Cookie:
+          required: true
+          description: Cookie __Host-diaurio com Path=/, Secure, HttpOnly e SameSite=Lax
+          schema: {type: string}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok]
+            properties:
+              ok: {type: boolean, enum: [true]}
     Sucesso:
       description: Operação concluída
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
@@ -834,7 +861,9 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Erro'}
     Autenticacao:
-      description: Credenciais ou sessão inválidas
+      description: >-
+        nao_autorizado orienta conferir as credenciais em /entrar, sem distinguir
+        e-mail desconhecido de senha incorreta. Nas demais operações, entre novamente.
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       content:
         application/json:
@@ -846,13 +875,18 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Erro'}
     Indisponivel:
-      description: Grupo, convite, cão ou foto indisponível para a conta
+      description: >-
+        indisponivel orienta conforme a operação. Para proteger os dados da família,
+        a resposta é a mesma se o recurso não existir ou a conta não tiver acesso.
+        Em POST /avisos, indica que o servidor está sem envio de avisos.
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Erro'}
     Conflito:
-      description: Cadastro em conflito ou chave de reenvio usada com outros dados ou autoria
+      description: >-
+        chave_reutilizada indica que a chave foi usada com outros dados ou autoria.
+        Confira o registro em Hoje, na agenda ou em Ver gastos antes de enviar novamente.
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       content:
         application/json:
@@ -864,13 +898,18 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Erro'}
     Limite:
-      description: Limite de tentativas ou processamento ocupado
+      description: >-
+        limite_atingido orienta aguardar um minuto para novas tentativas de acesso
+        ou aguardar o processamento de outras solicitações quando o servidor estiver ocupado.
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Erro'}
     Falha:
-      description: Serviço indisponível
+      description: >-
+        servico_indisponivel indica falha sem causa publicável. Tente a consulta mais tarde.
+        Em escritas, confira o resultado antes de repetir. Em caso de dúvida no cadastro,
+        tente entrar antes de criar outra conta.
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       content:
         application/json:
@@ -882,7 +921,7 @@ components:
       properties:
         code: {type: string, example: senha_curta}
         field: {type: string, example: senha}
-        message: {type: string, example: Use uma senha de pelo menos 12 caracteres.}
+        message: {type: string, example: Use uma senha de pelo menos 8 caracteres.}
     Hoje:
       type: object
       required: [autenticado, familias]

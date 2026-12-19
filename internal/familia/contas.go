@@ -20,12 +20,12 @@ type Service struct{ DB *sql.DB }
 var (
 	InvalidName   = validacao.New("nome", "nome_invalido", "Informe seu nome com até 100 bytes.")
 	InvalidEmail  = validacao.New("email", "email_invalido", "Informe um e-mail válido com até 254 bytes.")
-	ShortPassword = validacao.New("senha", "senha_curta", "Use uma senha de pelo menos 12 caracteres.")
-	LongPassword  = validacao.New("senha", "senha_longa", "Use uma senha de até 256 caracteres.")
-	Unauthorized  = errors.New("Entre novamente ou confira seu e-mail e senha.")
-	Conflict      = errors.New("Não foi possível cadastrar essa conta.")
-	Unavailable   = errors.New("Grupo ou convite indisponível.")
-	Busy          = errors.New("Muitas tentativas. Aguarde um minuto.")
+	ShortPassword = validacao.New("senha", "senha_curta", "Use uma senha de pelo menos 8 caracteres.")
+	LongPassword  = validacao.New("senha", "senha_longa", "Use uma senha de até 50 caracteres.")
+	Unauthorized  = errors.New("Entre novamente para continuar.")
+	EmailTaken    = validacao.New("email", "email_cadastrado", "Este e-mail já está cadastrado. Entre com ele ou use outro e-mail para criar uma conta.")
+	Unavailable   = errors.New("Recurso indisponível para esta conta.")
+	Busy          = errors.New("O servidor está ocupado. Aguarde um instante e tente novamente.")
 )
 
 func digest(token string) []byte {
@@ -52,10 +52,10 @@ func newPassword(password string) ([]byte, []byte, error) {
 		return nil, nil, validacao.New("senha", "senha_invalida", "Use uma senha com caracteres válidos.")
 	}
 	length := utf8.RuneCountInString(password)
-	if length < 12 {
+	if length < 8 {
 		return nil, nil, ShortPassword
 	}
-	if length > 256 {
+	if length > 50 {
 		return nil, nil, LongPassword
 	}
 	salt := make([]byte, 16)
@@ -64,28 +64,38 @@ func newPassword(password string) ([]byte, []byte, error) {
 	return salt, hash, err
 }
 
-func (s Service) Register(ctx context.Context, name, email, password string) error {
+func (s Service) Register(ctx context.Context, name, email, password string) (string, error) {
 	name = strings.TrimSpace(name)
 	email = strings.ToLower(strings.TrimSpace(email))
 	addr, err := mail.ParseAddress(email)
 	if !validName(name) {
-		return InvalidName
+		return "", InvalidName
 	}
 	if len(email) > 254 || err != nil || addr.Address != email {
-		return InvalidEmail
+		return "", InvalidEmail
 	}
 	salt, hash, err := newPassword(password)
 	if err != nil {
-		return err
+		return "", err
 	}
-	result, err := s.DB.ExecContext(ctx, `INSERT INTO app.usuarios(nome,email,sal,senha_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, name, email, salt, hash)
+	// A conta e a primeira sessão são gravadas juntas. Só a conta nova gera sessão.
+	token := rand.Text()
+	result, err := s.DB.ExecContext(ctx, `WITH nova AS (
+ INSERT INTO app.usuarios(nome,email,sal,senha_hash) VALUES($1,$2,$3,$4)
+ ON CONFLICT (email) DO NOTHING RETURNING id
+)
+INSERT INTO app.sessoes(token_hash,usuario_id) SELECT $5,id FROM nova`, name, email, salt, hash, digest(token))
 	if err != nil {
-		return err
+		return "", err
 	}
-	if n, _ := result.RowsAffected(); n == 0 {
-		return Conflict
+	n, err := result.RowsAffected()
+	if err != nil {
+		return "", err
 	}
-	return nil
+	if n == 0 {
+		return "", EmailTaken
+	}
+	return token, nil
 }
 
 func (s Service) Login(ctx context.Context, email, password string) (string, error) {

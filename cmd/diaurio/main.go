@@ -15,6 +15,7 @@ import (
 	"github.com/edemuner/diaurio/internal/agenda"
 	"github.com/edemuner/diaurio/internal/avisos"
 	"github.com/edemuner/diaurio/internal/familia"
+	"github.com/edemuner/diaurio/internal/validacao"
 	"github.com/edemuner/diaurio/internal/web"
 	"github.com/edemuner/diaurio/migrations"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -54,8 +55,17 @@ func run(log *slog.Logger) string {
 			return "uso: diaurio redefinir-senha EMAIL"
 		}
 		scanner := bufio.NewScanner(os.Stdin)
-		if !scanner.Scan() || (familia.Service{DB: db}).Reset(ctx, os.Args[2], scanner.Text()) != nil {
-			return "falha ao redefinir senha"
+		if !scanner.Scan() {
+			return "Informe a nova senha em uma linha pela entrada padrão."
+		}
+		if err := (familia.Service{DB: db}).Reset(ctx, os.Args[2], scanner.Text()); err != nil {
+			if field, ok := err.(*validacao.Error); ok {
+				return field.Message
+			}
+			if err == sql.ErrNoRows {
+				return "Conta não encontrada. Confira o e-mail informado."
+			}
+			return "Não foi possível confirmar a redefinição. Confira o acesso antes de repetir."
 		}
 		log.Info("senha alterada e sessões encerradas")
 		return ""

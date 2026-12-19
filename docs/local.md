@@ -8,13 +8,13 @@ Gere uma senha hexadecimal uma única vez. O Compose lê o arquivo ao lado de co
 
 ```sh
 (umask 077 && test ! -e deploy/.env && echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > deploy/.env)
-export COMPOSE_FILE=deploy/compose.yaml
+export COMPOSE_FILE=deploy/compose.yaml:deploy/compose.override.yaml
 docker compose up --build --wait
 curl -i http://127.0.0.1:8080/healthz
 docker compose logs app
 ```
 
-Em outro terminal, repita o export. Para trocar a porta local, defina PORT em deploy/.env e ajuste a URL. Só a aplicação publica porta em localhost. Use esta configuração apenas para desenvolvimento.
+Em outro terminal, repita o `export`. Para trocar a porta da aplicação, defina `PORT` em `deploy/.env` e ajuste a URL. Em desenvolvimento, o [arquivo adicional](../deploy/compose.override.yaml) publica o PostgreSQL somente em `127.0.0.1:15432`. Se o encaminhador temporário `diaurio-dbeaver` ainda estiver em execução, pare-o com `docker stop diaurio-dbeaver` antes de subir o ambiente.
 
 A aplicação recebe DATABASE_URL do Compose. Antes de servir HTTP, a única instância aplica as migrações Goose incorporadas ao binário. A primeira cria o esquema app. Qualifique as tabelas futuras com esse esquema. Para aplicar novas migrações, repita o comando de subida com --build. Em caso de falha, consulte os logs de app e db e confira as versões aplicadas.
 
@@ -25,6 +25,18 @@ docker compose exec db psql -U diaurio -c 'TABLE goose_db_version'
 [GET /healthz](../api/openapi.yaml) retorna HTTP 200 com `{"status":"ok"}` ou 503 com `{"status":"unavailable"}` se a consulta ao banco falhar ou exceder dois segundos. Os logs da aplicação são JSON. A rota registra status e duração, sem parâmetros da URL. A página inicial está em [localhost](http://localhost:8080/).
 
 Para parar e preservar os volumes dados e fotos, use `docker compose down`.
+
+## PostgreSQL local pelo DBeaver
+
+Crie uma conexão PostgreSQL com host `127.0.0.1`, porta `15432`, banco e usuário `diaurio`. Use a senha inicial de `POSTGRES_PASSWORD` em `deploy/.env`. Se já usava o encaminhador, reconecte a mesma conexão. Com a aplicação em execução, confira a porta com `docker compose port db 5432`. A saída esperada é `127.0.0.1:15432`.
+
+No editor SQL do DBeaver, execute a consulta abaixo. Para conferir a persistência sem escritas simultâneas, rode `docker compose down` e `docker compose up --wait`, reconecte e compare o total. Confirme também que `curl -fsS http://127.0.0.1:8080/healthz` devolve `{"status":"ok"}`.
+
+```sql
+SELECT current_database(), current_user, count(*) AS total FROM app.caes;
+```
+
+Para executar sem publicar a porta do banco, inclusive no piloto, use apenas a [configuração base](../deploy/compose.yaml). Defina `export COMPOSE_FILE=deploy/compose.yaml` e rode `docker compose up --wait`. Evite a seleção automática de arquivos do Compose, que pode incluir o arquivo adicional.
 
 ## Verificação reproduzível
 
@@ -42,12 +54,12 @@ Execute `docker compose up --build --wait` com COMPOSE_FILE definido como na pri
 
 Os caminhos dos POST foram mantidos. Clientes que enviavam `application/x-www-form-urlencoded` e esperavam páginas HTML ou redirecionamentos precisam seguir o [contrato OpenAPI](../api/openapi.yaml). O servidor recusa esse tipo de conteúdo com HTTP 415. Envie um objeto JSON com campos de texto e `Content-Type: application/json`. Para sair, envie `{}`. Para cadastrar um cão com foto, envie os campos e o arquivo em `multipart/form-data`. A leitura privada da foto continua em JPEG.
 
-A página consulta `GET /hoje` ao abrir, ao entrar e após alterações na família, nos cães ou nas pesagens. Sem sessão válida, a resposta é `{"autenticado":false,"familias":[]}`. Com sessão, cada família inclui os responsáveis, os cartões e o dia local em `hoje` (AAAA-MM-DD). O navegador usa essa data nos formulários. As datas exibidas no cartão vêm em DD/MM/AAAA. O link de convite guarda o código no fragmento após `#`. O cliente retira o fragmento da barra de endereço e usa o código no corpo dos POST de conferência e aceite.
+A página consulta `GET /hoje` ao abrir, ao criar a conta, ao entrar e após alterações na família, nos cães ou nas pesagens. Sem sessão válida, a resposta é `{"autenticado":false,"familias":[]}`. Com sessão, cada família inclui os responsáveis, os cartões e o dia local em `hoje` (AAAA-MM-DD). O navegador usa essa data nos formulários. As datas exibidas no cartão vêm em DD/MM/AAAA. O link de convite guarda o código no fragmento após `#`. O cliente retira o fragmento da barra de endereço e usa o código no corpo dos POST de conferência e aceite.
 
 Para conferir a troca de dados, abra a aba Rede e filtre por Fetch/XHR. Envie o cadastro com senha curta e depois corrija o campo. Confira os dois corpos de resposta e os IDs conforme [o roteiro de diagnóstico](#investigar-uma-requisição). A aba não deve carregar outro documento.
 
 ```json
-{"code":"senha_curta","field":"senha","message":"Use uma senha de pelo menos 12 caracteres."}
+{"code":"senha_curta","field":"senha","message":"Use uma senha de pelo menos 8 caracteres."}
 ```
 
 ```json
@@ -60,16 +72,16 @@ A API devolve `code` e `message` nos erros e inclui `field` quando há um campo 
 
 A migração 002 cria contas, sessões, famílias, membros e convites na subida. Para reproduzir em desenvolvimento, use dois perfis de navegador separados e a mesma origem `http://localhost:8080`. O navegador precisa aceitar cookies Secure em localhost. Fora do ambiente local, use HTTPS e preserve o Host no proxy. A interface requer JavaScript. Os POST exigem Origin da própria aplicação.
 
-1. Cadastre Ana com um e-mail fictício e senha de 12 a 256 caracteres. Entre, crie Casa Verde e confira o fuso IANA sugerido. Só o administrador ativo pode criar convites.
+1. Cadastre Ana com um e-mail fictício e senha de 8 a 50 caracteres. O cadastro já inicia a sessão. Recarregue a página e confirme que a sessão continua ativa. Crie Casa Verde e confira o fuso IANA sugerido. Só o administrador ativo pode criar convites.
 2. Clique em **Criar convite**. Copie o link inteiro e abra no segundo perfil. Em uso real, compartilhe por canal privado. Qualquer pessoa com o link e uma conta elegível pode entrar. O link expira em 24 horas.
-3. Na mesma aba, cadastre João, entre, confira Casa Verde e aceite. Na aba de Ana, use **Voltar às famílias**. Ambos devem ver os dois nomes.
+3. Na mesma aba, cadastre João. Confira o nome Casa Verde na prévia. Recarregue e verifique que a entrada na família ainda depende de **Aceitar convite**. Aceite. Na aba de Ana, use **Voltar às famílias**. Ambos devem ver os dois nomes.
 4. Em outro perfil, crie Bia e Casa Azul. Confira que Casa Verde não aparece e que o link usado falha. O teste TestFamilias também força a expiração no banco descartável e simula dois aceites simultâneos.
 
-A sessão dura 30 dias. **Sair** revoga apenas a sessão atual. Cadastro e entrada compartilham um limite de 12 tentativas por minuto por IP no processo. Um proxy pode concentrar clientes no mesmo limite. Não há verificação de titularidade de e-mail.
+O servidor cria conta e sessão na mesma operação. Se o cadastro falhar, nenhum cookie novo é enviado. Se perder a resposta, tente entrar antes de repetir o cadastro. A sessão dura 30 dias. **Sair** revoga apenas a sessão atual. Cadastro e entrada compartilham um limite de 12 tentativas por minuto por IP no processo. Um proxy pode concentrar clientes no mesmo limite. Não há verificação de titularidade de e-mail.
 
 ### Recuperação administrativa
 
-Confirme a identidade por canal privado antes de redefinir a senha. Use de 12 a 256 caracteres, contados por ponto de código Unicode, como no cadastro. Senhas antigas continuam válidas para entrar. Com o Compose em execução e COMPOSE_FILE definido, use Bash e substitua o endereço fictício. O comando lê uma linha pela entrada padrão e revoga todas as sessões da conta na mesma transação.
+Confirme a identidade por canal privado antes de redefinir a senha. Use de 8 a 50 caracteres, contados por ponto de código Unicode, como no cadastro. Senhas antigas continuam válidas para entrar. Com o Compose em execução e COMPOSE_FILE definido, use Bash e substitua o endereço fictício. O comando lê uma linha pela entrada padrão e revoga todas as sessões da conta na mesma transação.
 
 ```bash
 read -rs -p 'Nova senha: ' nova_senha
@@ -80,11 +92,12 @@ unset nova_senha
 
 ### Teste no navegador
 
-Com Node.js 24, Google Chrome e a aplicação em um ambiente descartável, execute na raiz do projeto. O [teste de família](../tests/e2e/familia.cjs) cria três contas fictícias em perfis separados e mantém os registros no banco escolhido. Para outra porta, ajuste BASE_URL.
+Com Node.js 24, Google Chrome e a aplicação em um ambiente descartável, execute na raiz do projeto. O [teste de acesso](../tests/e2e/acesso.cjs) alterna os formulários e confere foco, rede e e-mail duplicado. O [teste de família](../tests/e2e/familia.cjs) cria três contas fictícias em perfis separados e mantém os registros no banco escolhido. Para outra porta, ajuste BASE_URL.
 
 ```sh
 deps=$(mktemp -d)
 npm install --prefix "$deps" --ignore-scripts playwright-core@1.66.0
+NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/acesso.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/familia.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/instalacao.cjs
 ```
@@ -93,10 +106,12 @@ NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/ins
 
 No teste do navegador, Ana usa o tema claro e João usa o escuro. Para conferir manualmente, abra a página a 375 × 760, ative o leitor de tela e siga estes passos em cada tema.
 
-1. Em **Primeiro acesso**, informe nome e e-mail fictícios e uma senha de oito letras. Pressione Tab e Enter para enviar.
-2. Confira o foco na senha vazia, com borda de erro, e o aviso logo abaixo. O leitor deve anunciar o campo inválido e a orientação de pelo menos 12 caracteres. Nome e e-mail devem continuar preenchidos.
-3. Digite uma senha válida. O aviso desaparece ao editar. Pressione Tab e Enter novamente e confira a confirmação junto à entrada, com o e-mail preenchido.
-4. Tente entrar com a senha incorreta. O aviso geral fica junto ao botão **Entrar**. O servidor não devolve a senha.
+1. Em **Primeiro acesso**, informe nome e e-mail fictícios e uma senha de sete letras. Pressione Tab e Enter para enviar.
+2. Confira o foco na senha vazia, com borda de erro, e o aviso logo abaixo. O leitor deve anunciar o campo inválido e a orientação de pelo menos 8 caracteres. Nome e e-mail devem continuar preenchidos.
+3. Digite uma senha válida. O aviso desaparece ao editar. Pressione Tab e Enter novamente e confira a abertura de Hoje sem repetir a senha.
+4. Use **Sair** e tente entrar com a senha incorreta. O aviso recebe foco junto ao botão **Entrar**. O servidor não devolve a senha.
+5. Em **Primeiro acesso**, repita o cadastro com o mesmo e-mail. O erro anterior desaparece e o novo aviso recebe foco no campo de e-mail. A resposta 409 traz `email_cadastrado` e orienta a entrar ou usar outro endereço, sem informar nome ou família. Teste a ordem inversa e um campo obrigatório vazio. Só o erro atual deve permanecer.
+6. Confira que um convite indisponível orienta a conferir o link ou pedir outro. Nos conflitos 409 de registro, confira a refeição recente, a situação atual da ocorrência ou os dados já enviados com a mesma chave antes de repetir uma ação.
 
 No perfil, escolha uma imagem inválida e confira se **Cadastrar cão** permanece aberto com os textos preenchidos. Substitua a foto inválida. Se outro campo precisar de correção, a imagem selecionada continua no formulário. Na pesagem, experimente um peso zero e depois uma data anterior ao nascimento. Confira se apenas o cartão correspondente abre para correção. O envio corrigido usa a mesma chave.
 
@@ -164,13 +179,13 @@ Com o app em execução, acompanhe os eventos JSON na raiz do projeto.
 docker compose -f deploy/compose.yaml logs -f app
 ```
 
-Em ambiente descartável, abra a aba Rede do navegador e cadastre uma conta fictícia com nome e e-mail válidos e uma senha de 8 caracteres. Confira a orientação na tela. Selecione o POST /cadastro com status 400 e copie o cabeçalho de resposta `X-Request-ID`. Para filtrar o histórico, substitua ID_COPIADO pelo valor recebido.
+Em ambiente descartável, abra a aba Rede do navegador e cadastre uma conta fictícia com nome e e-mail válidos e uma senha de 7 caracteres. Confira a orientação na tela. Selecione o POST /cadastro com status 400 e copie o cabeçalho de resposta `X-Request-ID`. Para filtrar o histórico, substitua ID_COPIADO pelo valor recebido.
 
 ```sh
 docker compose -f deploy/compose.yaml logs app | grep -F '"request_id":"ID_COPIADO"'
 ```
 
-Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis no cadastro são `senha_longa`, `nome_invalido` e `email_invalido`. O servidor rejeita JSON com UTF-8 inválido antes de validar os campos. Repita com senha de 12 a 256 caracteres. A criação retorna 200 com outro ID e sem campo ou motivo.
+Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `motivo` igual a `senha_curta`. Outros motivos possíveis no cadastro são `senha_longa`, `nome_invalido`, `email_invalido` e `email_cadastrado` (409). O servidor rejeita JSON com UTF-8 inválido antes de validar os campos. Repita com senha de 8 a 50 caracteres. A criação retorna 200 com outro ID e sem campo ou motivo.
 
 A validação de campo também registra códigos para família, perfil, foto e pesagem, como `fuso_invalido` e `peso_invalido`. O servidor gera o ID a cada requisição. A rota usa o padrão registrado e fica vazia quando nenhuma rota foi selecionada. Os eventos de acesso omitem valores do formulário, parâmetros da URL, cookies e tokens.
 

@@ -123,7 +123,7 @@ Conforme [D17](decisoes.md), migrar cadastro, entrada, saída, famílias, convit
 1. Documentar no [OpenAPI](../api/openapi.yaml) as operações, os códigos HTTP e os esquemas de sucesso e erro. Reaproveitar o código de motivo da etapa 3.1. Exemplo de resposta HTTP 400 ao cadastro com senha curta (ID no cabeçalho `X-Request-ID`).
 
    ```json
-   {"code":"senha_curta","field":"senha","message":"Use uma senha de pelo menos 12 caracteres."}
+   {"code":"senha_curta","field":"senha","message":"Use uma senha de pelo menos 8 caracteres."}
    ```
 
 2. Usar JavaScript com `fetch` para enviar e receber dados em JSON. Manter `multipart/form-data` para envio de fotos e a resposta binária para leitura autorizada. O cliente apresenta as mensagens da etapa 3.2, trata falhas de rede e atualiza os dados exibidos sem recarregar a página.
@@ -139,23 +139,23 @@ Para aceitar, conferir no navegador o 400 do cadastro e o sucesso após correç�
 
 O [roteiro de execução](execucao.md) propõe a ordem, o esforço e as dependências por sessão para D28 a D36 e para as validações restantes das etapas 7 e 9. Consulte o [estado atual](STATUS.md) para retomar o trabalho.
 
-### Próximo item de desenvolvimento • DBeaver local
+### A1 • DBeaver local
 
 Conforme [D28](decisoes.md), configurar o serviço `db` em `deploy/compose.override.yaml` com o mapeamento `127.0.0.1:15432:5432`. Atualizar o [guia local](local.md) para carregar os dois arquivos do Compose explicitamente e documentar a conexão pelo DBeaver sem incluir senhas.
 
 Para aceitar, liberar a porta usada pelo encaminhador temporário e iniciar o ambiente de desenvolvimento sem o contêiner auxiliar. Consultar `app.caes` pelo DBeaver com banco e usuário `diaurio`. Repetir após reiniciar o ambiente, conferir a preservação dos dados e a resposta de `/healthz`. Verificar que apenas o endereço de loopback publica a porta no desenvolvimento e que o Compose base continua sem publicar a porta do banco.
 
-### Tarefas seguintes • Mensagens de erro
+### A2 a A4 • Mensagens de erro
 
 1. **Mostrar somente o erro da tentativa atual ([D29](decisoes.md)).** Ao iniciar uma tentativa em **Entrar** ou **Primeiro acesso**, limpar o alerta anterior e as marcações de erro do campo, inclusive se a validação ocorrer no navegador. Preservar os dados seguros já digitados e avisos independentes, como a falta de conexão. No teste de navegador, falhar no login e depois no cadastro, repetir na ordem inversa e conferir que só o erro atual está visível e recebe foco. Após o sucesso, nenhum erro anterior deve permanecer.
 2. **Explicar causas conhecidas ([D30](decisoes.md)).** Identificar no servidor o conflito específico de e-mail duplicado em `POST /cadastro`. Vincular a resposta HTTP 409 ao campo de e-mail e orientar a pessoa, por exemplo, “Este e-mail já está cadastrado. Entre com ele ou use outro e-mail para criar uma conta.” Revisar as demais mensagens genéricas e usar a causa confirmada em cada operação. Se a causa for desconhecida, orientar o próximo passo sem especular. Atualizar o [contrato HTTP](../api/openapi.yaml) e testar na API e no navegador que a mensagem corresponde ao motivo e que outros conflitos 409 mantêm suas próprias orientações.
 
-### Tarefas seguintes • Cadastro e senha
+### A5 e A6 • Cadastro e senha
 
 1. **Entrar automaticamente após o cadastro ([D31](decisoes.md)).** Iniciar a sessão na resposta de sucesso de `POST /cadastro`. Abrir Hoje sem pedir as credenciais novamente. Se houver convite pendente, abrir a confirmação da família e aguardar o aceite. Testar na API e no navegador os dois caminhos, a sessão após recarregar a página e a saída. Verificar que um cadastro recusado, inclusive por e-mail duplicado, não cria sessão.
 2. **Aceitar senhas de 8 a 50 caracteres ([D32](decisoes.md)).** Atualizar a validação compartilhada pelo cadastro e pela redefinição, o rótulo e as mensagens. Nos dois fluxos, testar a aceitação de 8 e 50 caracteres e a recusa de 7 e 51, incluindo acentos e emojis. Conferir que uma senha anterior com mais de 50 caracteres continua válida para entrar.
 
-Em cada entrega, atualizar o [contrato HTTP](../api/openapi.yaml), os testes e os exemplos do [guia local](local.md), inclusive o roteiro de diagnóstico que hoje usa 8 caracteres como exemplo de senha curta.
+Em cada entrega, atualizar o [contrato HTTP](../api/openapi.yaml), os testes e os exemplos do [guia local](local.md), inclusive o roteiro de diagnóstico com 7 caracteres como exemplo de senha curta.
 
 ### Tarefas seguintes • Configurações e primeiro uso
 

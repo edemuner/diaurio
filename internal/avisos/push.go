@@ -72,7 +72,7 @@ func Subscribed(ctx context.Context, db *sql.DB, token string) (bool, error) {
 
 func Subscribe(ctx context.Context, db *sql.DB, token string, s webpush.Subscription) error {
 	if !valid(s) {
-		return validacao.New("", "assinatura_invalida", "Assinatura de avisos inválida.")
+		return validacao.New("", "assinatura_invalida", "Assinatura de avisos inválida. Tente ativar os avisos novamente neste navegador.")
 	}
 	h := sha256.Sum256([]byte(token))
 	tx, err := db.BeginTx(ctx, nil)

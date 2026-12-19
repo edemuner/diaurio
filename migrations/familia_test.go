@@ -17,6 +17,7 @@ import (
 	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/web"
 	"github.com/edemuner/diaurio/migrations"
+	"golang.org/x/crypto/argon2"
 )
 
 func TestFamilias(t *testing.T) {
@@ -61,21 +62,40 @@ func TestFamilias(t *testing.T) {
 		}
 		return w.Body.String()
 	}
-	password := strings.Repeat("🐶", 256)
+	password := strings.Repeat("🐶", 50)
 	suffix := strings.ToLower(rand.Text())
 	account := func(name string) *http.Cookie {
 		data := fields{"nome": name, "email": name + suffix + "@example.org", "senha": password}
-		check(request(nil, "/cadastro", data), 200)
-		delete(data, "nome")
-		w := request(nil, "/entrar", data)
+		w := request(nil, "/cadastro", data)
 		check(w, 200)
-		c := w.Result().Cookies()[0]
-		if !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode {
+		cookies := w.Result().Cookies()
+		if len(cookies) != 1 {
+			t.Fatal("cadastro deve iniciar uma sessão")
+		}
+		c := cookies[0]
+		if c.Name != "__Host-diaurio" || c.Path != "/" || !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.MaxAge != 30*86400 {
 			t.Fatal("cookie inseguro")
 		}
 		return c
 	}
 	ana, joao, bia := account("Ana"), account("Joao"), account("Bia")
+	t.Run("EmailJáCadastrado", func(t *testing.T) {
+		w := request(nil, "/cadastro", fields{"nome": "Outra", "email": " ANA" + suffix + "@example.org ", "senha": "outra-senha-ficticia"})
+		body := check(w, 409)
+		var problem fields
+		if err := json.Unmarshal([]byte(body), &problem); err != nil || len(problem) != 3 ||
+			problem["code"] != "email_cadastrado" || problem["field"] != "email" ||
+			problem["message"] != "Este e-mail já está cadastrado. Entre com ele ou use outro e-mail para criar uma conta." {
+			t.Fatal("resposta incorreta para e-mail já cadastrado")
+		}
+		if len(w.Result().Cookies()) != 0 {
+			t.Fatal("cadastro recusado devolveu cookie")
+		}
+		var sessions int
+		if err := db.QueryRow("SELECT count(*) FROM app.sessoes s JOIN app.usuarios u ON u.id=s.usuario_id WHERE u.email=$1", "ana"+suffix+"@example.org").Scan(&sessions); err != nil || sessions != 1 {
+			t.Fatal("o cadastro recusado deve manter apenas a sessão original", err)
+		}
+	})
 	create := func(c *http.Cookie, name string) {
 		check(request(c, "/familias", fields{"nome": name, "fuso": "America/Sao_Paulo"}), 200)
 	}
@@ -114,6 +134,9 @@ func TestFamilias(t *testing.T) {
 	token := invite()
 	if !strings.Contains(check(request(joao, "/conferir", token), 200), "Casa Verde") {
 		t.Fatal("prévia ausente")
+	}
+	if strings.Contains(home(joao), g.ID) {
+		t.Fatal("a prévia não deve aceitar o convite")
 	}
 	results := make(chan int, 2)
 	for range 2 {
@@ -188,15 +211,41 @@ func TestFamilias(t *testing.T) {
 	check(request(joao, "/despesas?familia="+g.ID+"&mes="+today[:7], nil), 404)
 	check(request(joao, "/sair", fields{}), 200)
 	check(request(joao, "/convidar", group), 401)
+
 	s := familia.Service{DB: db}
-	if err := s.Reset(ctx, "ana"+suffix+"@example.org", strings.Repeat("á", 11)); err != familia.ShortPassword {
-		t.Fatal("redefinição aceitou menos de 12 caracteres")
+	email := "ana" + suffix + "@example.org"
+	if err := s.Reset(ctx, email, strings.Repeat("á", 7)); err != familia.ShortPassword {
+		t.Fatal("redefinição com 7 caracteres", err)
 	}
-	if err := s.Reset(ctx, "ana"+suffix+"@example.org", strings.Repeat("á", 12)); err != nil {
-		t.Fatal(err)
+	if err := s.Reset(ctx, email, strings.Repeat("🐶", 51)); err != familia.LongPassword {
+		t.Fatal("redefinição com 51 caracteres", err)
+	}
+	if _, err := s.Login(ctx, email, password); err != nil {
+		t.Fatal("senha anterior perdida após redefinição recusada", err)
+	}
+	minimum := strings.Repeat("á🐶", 4)
+	check(request(nil, "/cadastro", fields{"nome": "Lia", "email": "lia" + suffix + "@example.org", "senha": minimum}), 200)
+	for _, next := range []string{minimum, strings.Repeat("🐱", 50)} {
+		if err := s.Reset(ctx, email, next); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Login(ctx, email, next); err != nil {
+			t.Fatal("entrada após redefinição", err)
+		}
 	}
 	check(request(ana, "/convidar", group), 401)
-	if _, err := s.Login(ctx, "ana"+suffix+"@example.org", password); err != familia.Unauthorized {
+	if _, err := s.Login(ctx, email, password); err != familia.Unauthorized {
 		t.Fatal("senha antiga")
 	}
+
+	// Reproduz uma conta criada sob o limite anterior, sem passar pela validação atual.
+	legacy := strings.Repeat("🐶", 256)
+	legacyEmail := "legado" + suffix + "@example.org"
+	salt := make([]byte, 16)
+	rand.Read(salt)
+	hash := argon2.IDKey([]byte(legacy), salt, 3, 64*1024, 2, 32)
+	if _, err := db.Exec("INSERT INTO app.usuarios(nome,email,sal,senha_hash) VALUES('Leo',$1,$2,$3)", legacyEmail, salt, hash); err != nil {
+		t.Fatal(err)
+	}
+	check(request(nil, "/entrar", fields{"email": legacyEmail, "senha": legacy}), 200)
 }

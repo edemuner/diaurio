@@ -54,7 +54,7 @@ D30. Em 18/12/2026, o solicitante pediu que as mensagens expliquem o que acontec
 
 D31. Em 18/12/2026, o solicitante pediu que o cadastro bem-sucedido inicie a sessão automaticamente para evitar a repetição das credenciais. A entrada automática substitui a etapa manual de login após criar a conta. O aceite de convites continua explícito.
 
-D32. Em 18/12/2026, o solicitante definiu o intervalo de 8 a 50 caracteres, inclusive, para senhas novas. Quando implementada, esta decisão substituirá apenas os limites de 12 a 256 de D20. Mantêm-se a contagem por pontos de código Unicode, a mesma regra para cadastro e redefinição e a validade das senhas existentes para entrar.
+D32. Em 18/12/2026, o solicitante definiu o intervalo de 8 a 50 caracteres, inclusive, para senhas novas. Esta decisão substitui apenas os limites de 12 a 256 de D20. Mantêm-se a contagem por pontos de código Unicode, a mesma regra para cadastro e redefinição e a validade das senhas existentes para entrar.
 
 D33. Em 18/12/2026, o solicitante pediu uma página de Configurações com botão de acesso. A seção de instalação e avisos no topo de Hoje confundiu o uso. Separar a instalação do aplicativo das notificações e explicar a finalidade de cada opção.
 
@@ -63,6 +63,8 @@ D34. Em 18/12/2026, o solicitante pediu que o fuso horário saia do formulário 
 D35. Em 18/12/2026, o solicitante pediu uma tarefa para tornar o cadastro de cão fácil de encontrar, inclusive no primeiro acesso. Hoje é preciso ser membro ativo de uma família, que pode ter um único responsável. O pedido não definiu uma mudança no vínculo entre cães e famílias.
 
 D36. Em 18/12/2026, o solicitante pediu que todas as observações da [revisão de usabilidade](usabilidade.md) entrassem na fila. U01 a U13 são melhorias. H01 e H02 são testes com usuários para orientar decisões sobre seleção em grupo e conteúdo do histórico. U11 trata da identificação da conta ao aceitar o link de convite. A entrada na família continua pelo link, conforme D04.
+
+D37. Em 18/12/2026, o solicitante autorizou a execução do bloco A do [roteiro](execucao.md) com agentes e paralelismo a critério da coordenação. O escopo cobre A1 a A6 (D28 a D32), sem ressalvas adicionais. As decisões em aberto dos demais blocos continuam pendentes.
 
 ## Detalhes de implementação da etapa 9
 

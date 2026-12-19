@@ -48,12 +48,15 @@ func TestCadastroInvalido(t *testing.T) {
 	for _, tc := range []struct{ nome, email, senha, campo, codigo, aviso string }{
 		{"   ", "ana@example.org", "senha-ficticia", "nome", "nome_invalido", "Informe seu nome"},
 		{"Ana", "email-sem-arroba", "senha-ficticia", "email", "email_invalido", "Informe um e-mail"},
-		{"Ana", "ana@example.org", strings.Repeat("á", 11), "senha", "senha_curta", "Use uma senha de pelo menos 12 caracteres."},
-		{"Ana", "ana@example.org", strings.Repeat("🐶", 257), "senha", "senha_longa", "Use uma senha de até 256 caracteres."},
+		{"Ana", "ana@example.org", strings.Repeat("á", 7), "senha", "senha_curta", "Use uma senha de pelo menos 8 caracteres."},
+		{"Ana", "ana@example.org", strings.Repeat("🐶", 51), "senha", "senha_longa", "Use uma senha de até 50 caracteres."},
 	} {
 		body, _ := json.Marshal(map[string]string{"nome": tc.nome, "email": tc.email, "senha": tc.senha})
 		w := post(Application(nil, nil), "https://example.org", "application/json; charset=utf-8", string(body))
 		p := checkProblem(t, w, 400, tc.codigo, tc.campo)
+		if len(w.Result().Cookies()) != 0 {
+			t.Fatal("cadastro inválido devolveu cookie")
+		}
 		if !strings.Contains(p.Message, tc.aviso) || strings.Contains(w.Body.String(), tc.senha) || strings.Contains(w.Body.String(), tc.email) {
 			t.Errorf("resposta inesperada para %s", tc.aviso)
 		}

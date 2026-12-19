@@ -123,7 +123,7 @@ func (s Service) Register(ctx context.Context, user string, r Request) (Result, 
 func (s Service) Execute(ctx context.Context, user, group, key string, request any, write func(tx *sql.Tx, zone, operation string) error) (Result, error) {
 	var result Result
 	if !keyPattern.MatchString(key) {
-		return result, validacao.New("chave", "chave_invalida", "Abra o formulário novamente.")
+		return result, validacao.New("chave", "chave_invalida", "Chave de reenvio inválida. Abra o formulário novamente.")
 	}
 	if !uuid.MatchString(group) {
 		return result, familia.Unavailable

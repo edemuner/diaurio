@@ -29,7 +29,7 @@ type Dog struct {
 }
 
 var Conflict = errors.New("Formulário já usado com outros dados. Volte às famílias e confira o registro antes de tentar novamente.")
-var InvalidKey = errors.New("Formulário inválido. Volte ao início e tente novamente.")
+var InvalidKey = errors.New("Chave de reenvio inválida. Abra o formulário novamente.")
 var InvalidPhoto = validacao.New("foto", "foto_invalida", "Escolha uma foto JPEG ou PNG de até 5 MiB e 16 megapixels.")
 var keyPattern = regexp.MustCompile("^[a-f0-9]{32}$")
 var kgPattern = regexp.MustCompile(`^[0-9]{1,3}([.,][0-9]{1,3})?$`)

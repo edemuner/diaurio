@@ -26,11 +26,17 @@ function notice(type, message) {
   return node
 }
 
-function clearError(form) {
-  const field = form.querySelector('[aria-invalid]')
+function clearError(scope) {
+  const field = scope.querySelector('[aria-invalid]')
   field?.removeAttribute('aria-invalid')
   field?.removeAttribute('aria-describedby')
-  form.querySelector('.error')?.remove()
+  scope.querySelector('.error')?.remove()
+}
+
+function beginAttempt(form) {
+  // Na tela de acesso, entrar e criar conta compartilham um único erro.
+  const access = form.matches('[action="/entrar"], [action="/cadastro"]')
+  clearError(access ? main : form)
 }
 
 function showError(form, message, name) {
@@ -61,6 +67,7 @@ document.addEventListener('invalid', event => {
   const field = event.target
   event.preventDefault()
   if (field !== field.form.querySelector(':invalid')) return
+  beginAttempt(field.form)
   let message = 'Preencha este campo.'
   if (field.validity.typeMismatch) message = 'Informe um e-mail válido.'
   if (field.validity.rangeOverflow || field.validity.badInput) message = 'Informe uma data válida até hoje.'
@@ -70,17 +77,15 @@ document.addEventListener('invalid', event => {
   showError(field.form, message, field.name)
 }, true)
 
-function account(message, email = '') {
+function account(message) {
   stopSync()
   logout.hidden = true
   main.replaceChildren(clone('account'))
   if (sessionStorage.getItem('convite')) {
     main.prepend(notice('info', 'Entre ou crie sua conta para conferir o convite.'))
   }
-  const login = main.querySelector('form')
-  login.elements.email.value = email
   if (message) {
-    login.before(message)
+    main.querySelector('form').before(message)
     message.focus()
   }
 }
@@ -590,7 +595,11 @@ async function download(group, box) {
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 60000)
     status.textContent = 'Arquivo pronto. Confira os downloads do aparelho.'
-  } catch {
+  } catch (error) {
+    if (error.name === 'TimeoutError') {
+      status.textContent = 'O download excedeu dois minutos. Tente baixar o arquivo novamente.'
+      return
+    }
     status.textContent = 'Não foi possível baixar o arquivo. Confira a conexão e tente novamente.'
   }
 }
@@ -690,7 +699,15 @@ async function api(path, data) {
   try {
     response = await fetch(path, options)
     result = await response.json()
-  } catch {
+  } catch (error) {
+    if (error.name === 'TimeoutError') {
+      throw new Error(data
+        ? 'O envio não foi confirmado em 30 segundos. Confira o resultado antes de repetir.'
+        : 'A consulta demorou mais de 30 segundos. Tente novamente.')
+    }
+    if (path === '/cadastro') {
+      throw new Error('Não foi possível confirmar o cadastro. Confira a conexão e tente entrar antes de criar a conta de novo.')
+    }
     throw new Error(data
       ? 'Não foi possível confirmar o envio. Confira a conexão e o registro antes de tentar novamente.'
       : 'Não foi possível carregar os dados. Confira a conexão e tente novamente.')
@@ -715,7 +732,6 @@ async function home(confirmation) {
     const token = sessionStorage.getItem('convite')
     if (token) {
       const {nome} = await api('/conferir', {convite: token})
-      sessionStorage.removeItem('convite')
       return preview(nome, token)
     }
     renderHome(state)
@@ -742,7 +758,7 @@ async function home(confirmation) {
 }
 
 async function submit(form) {
-  clearError(form)
+  beginAttempt(form)
   const path = form.getAttribute('action')
   const data = new FormData(form)
   const photo = form.elements.foto?.files[0]
@@ -770,7 +786,8 @@ async function submit(form) {
       const item = error.atual
       const detail = item.dose ? doseState(item) : item.conclusao
         ? 'Conclusão registrada por ' + item.autor + ' em ' + dateTime(item.conclusao)
-        : 'Aviso adiado para ' + dateTime(item.aviso)
+        : item.adiado ? 'Aviso adiado para ' + dateTime(item.aviso)
+        : 'O horário do aviso é ' + dateTime(item.aviso)
       const warning = notice('warning', detail + '. Confira a agenda atualizada.')
       const reload = element('button', 'Atualizar Hoje')
       reload.type = 'button'
@@ -788,7 +805,7 @@ async function submit(form) {
   }
   switch (path) {
     case '/cadastro':
-      return account(notice('success', 'Conta criada. Entre com seu e-mail e senha.'), data.get('email'))
+      return home('Conta criada.')
     case '/convidar':
       return showLink(result.convite)
     case '/sair':
@@ -797,6 +814,7 @@ async function submit(form) {
     case '/entrar':
       return home()
     case '/aceitar':
+      sessionStorage.removeItem('convite')
       return home('Convite aceito.')
     case '/familias':
       return home('Família criada.')
@@ -841,7 +859,10 @@ document.addEventListener('submit', event => {
 document.addEventListener('click', event => {
   if (!event.target.closest('[data-home]')) return
   event.preventDefault()
-  perform(() => home())
+  perform(() => {
+    if (main.querySelector('form[action="/aceitar"]')) sessionStorage.removeItem('convite')
+    return home()
+  })
 })
 
 function start() {
@@ -881,7 +902,9 @@ function connection(lost) {
     if (!place) continue
     place.querySelector('.offline')?.remove()
     if (lost) {
-      const warning = notice('warning', 'Sem conexão. Os dados podem estar desatualizados. Reconecte para registrar.')
+      const warning = notice('warning', navigator.onLine
+        ? 'Não foi possível atualizar os dados. Aguarde a próxima tentativa automática ou toque em DiÁUrio.'
+        : 'Sem conexão. Os dados podem estar desatualizados. Reconecte para registrar.')
       warning.classList.add('offline')
       place.prepend(warning)
     }
@@ -1015,7 +1038,10 @@ device.ontoggle = async () => {
       return
     }
     const registration = await navigator.serviceWorker.getRegistration()
-    if (!registration?.active) throw new Error()
+    if (!registration?.active) {
+      statusText.textContent = 'O serviço de avisos deste navegador ainda não está ativo. Reabra o aplicativo e tente novamente.'
+      return
+    }
     const manager = registration.pushManager
     let subscription = await manager.getSubscription()
     let active = config.ativo && !!subscription
@@ -1041,12 +1067,15 @@ device.ontoggle = async () => {
         await api('/avisos', {endpoint, keys})
         active = true
         pushState(true)
-      } catch {
-        statusText.textContent = 'Não foi possível confirmar a alteração. Confira a conexão e as permissões.'
+      } catch (error) {
+        if (error.status === 401) return account(notice('error', error.message))
+        statusText.textContent = error.status ? error.message
+          : 'Não foi possível confirmar a alteração. Confira a conexão e as permissões do navegador e tente novamente.'
       }
     })
-  } catch {
-    statusText.textContent = 'Não foi possível consultar os avisos. Tente novamente.'
+  } catch (error) {
+    if (error.status === 401) return account(notice('error', error.message))
+    statusText.textContent = error.status ? error.message : 'Não foi possível consultar os avisos. Tente novamente.'
   }
 }
 window.addEventListener('hashchange', start)

@@ -1,6 +1,6 @@
 # Piloto familiar
 
-Use o [guia local](local.md) para configurar o Compose. Antes do uso com dados reais, valide [a instalação e os avisos nos dois celulares](local.md#demonstração-nos-dois-celulares), programe a cópia externa e ensaie a recuperação. Registre data, versões dos navegadores, resultado e falhas sem nomes, fotos ou segredos no Git.
+Siga o [guia local](local.md) para preparar o ambiente. No piloto, defina `export COMPOSE_FILE=deploy/compose.yaml` antes de subir os serviços para manter o banco sem porta publicada. Antes do uso com dados reais, valide [a instalação e os avisos nos dois celulares](local.md#demonstração-nos-dois-celulares), programe a cópia externa e ensaie a recuperação. Registre data, versões dos navegadores, resultado e falhas sem nomes, fotos ou segredos no Git.
 
 ## Exportar uma família
 
