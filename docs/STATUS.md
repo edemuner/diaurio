@@ -6,7 +6,7 @@ Atualizado em 19/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A foi implementado e verificado localmente. O próximo passo é **B1 (D33)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A foi implementado e verificado localmente e no GitHub Actions. O próximo passo é **B1 (D33)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
@@ -25,6 +25,7 @@ Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir d
 - Passaram `go vet ./...`, formatação Go, sintaxe JavaScript, validação do OpenAPI, referências internas, links locais e `git diff --check`. O [script de integração](../deploy/check.sh) passou no Docker nativo com PostgreSQL, detector de corridas, reinício e saúde 200, 503 e 200. O Docker Desktop parou de responder durante compilações simultâneas. Após reiniciar o serviço e carregar a imagem testada, conferimos a página, o JavaScript, a saúde e os dados por JDBC novamente.
 - No banco descartável, dois cadastros simultâneos com o mesmo e-mail resultaram em 200 e 409, com uma única sessão. O comando de redefinição aceitou 8 e 50 caracteres, recusou 7 e 51 e preservou o acesso após as recusas. Conferimos os motivos nos logs sem os e-mails de teste.
 - No primeiro ensaio, o teste tentou reutilizar uma chave de pesagem antes de salvá-la. Na abertura offline, o Chrome também informou `navigator.onLine` verdadeiro. Ajustamos a ordem da pesagem e verificamos o aviso de falha de atualização, o bloqueio de escrita e a reconexão. Passaram os testes de [acesso](../tests/e2e/acesso.cjs), [família](../tests/e2e/familia.cjs) e [instalação](../tests/e2e/instalacao.cjs). Cobriram sessão e convite após recarga, saída, dois responsáveis, três cães, outra família isolada, autoria, reenvio, agenda, despesas, exportação e dois avisos simulados.
+- A [execução 50478229193](https://github.com/edemuner/diaurio/actions/runs/50478229193) do GitHub Actions passou no commit `c2a8f5a` em 19/12/2026 com `sh deploy/check.sh`. O Chrome e o comando de redefinição foram verificados localmente. O serviço informou que executou `actions/checkout@v4` com Node.js 24 pela descontinuação do Node.js 20.
 - Esforço observado de A1 a A3 até a primeira implementação e checagens individuais, aproximadamente 3 min, 2 min e 1 min, respectivamente. Houve sobreposição de trabalho. Integração, revisão e publicação foram compartilhadas pelo bloco. As medições parciais não bastam para recalibrar as sessões com migração.
 
 ## Próximos itens de desenvolvimento
