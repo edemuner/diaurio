@@ -2,7 +2,13 @@
 
 Atualizado em 18/12/2026.
 
-**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2, 3 e 3.1 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
+**Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2 e 3 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
+
+## Planejamento da execução
+
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O próximo passo é **A1 (D28)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada. Nenhuma pendência de desenvolvimento foi encerrada pelo planejamento.
+
+Conferimos a cobertura de D28 a D35, dos 15 tickets de D36 e das pendências das etapas 7 e 9, as dependências, as somas, os links locais e `git diff --check`. A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
 ## Próximos itens de desenvolvimento
 
@@ -77,7 +83,7 @@ No Chrome com dados simulados, verificamos o primeiro acesso sem família, uma f
 
 - Em 15/12/2026, conforme [D18](decisoes.md), implementamos o registro JSON de acesso e o cabeçalho X-Request-ID. Veja o [guia de diagnóstico](local.md) e o [contrato HTTP](../api/openapi.yaml). Sem migração de banco.
 - No [Chrome](../tests/e2e/familia.cjs) com Compose descartável, os IDs das respostas coincidiram com os logs do cadastro. O 400 indicou senha curta (`senha_curta`) e o 200 recebeu outro ID após a correção. Passaram também os cenários com dois responsáveis, três cães, outra conta isolada e reenvio concorrente.
-- Passaram go vet, `sh deploy/check.sh` com PostgreSQL e detector de corridas, [testes de privacidade dos logs](../internal/web/access_test.go), leitura do YAML e referências do OpenAPI, links locais e git diff --check. Validação local, sem confirmação do GitHub Actions para esta etapa.
+- Passaram go vet, `sh deploy/check.sh` com PostgreSQL e detector de corridas, [testes de privacidade dos logs](../internal/web/access_test.go), leitura do YAML e referências do OpenAPI, links locais e git diff --check. Em 18/12/2026, confirmamos que a [execução 49703221247](https://github.com/edemuner/diaurio/actions/runs/49703221247) do GitHub Actions passou no commit `6acd605`.
 
 ## Etapa 3.2 • Feedback visual e validação
 

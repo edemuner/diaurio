@@ -104,7 +104,7 @@ Cada linha deve resultar em uma demonstração reproduzível.
 | 8. Despesas | Registrar compra compartilhada, verificar rateio de centavos e total mensal na virada do mês |
 | 9. Piloto familiar | [Restaurar backup em instalação limpa, comparar exportação, testar acessibilidade e reproduzir um dia completo com duas contas e três cães](piloto.md) |
 
-### Etapa 3.1 • Observabilidade básica (verificada localmente)
+### Etapa 3.1 • Observabilidade básica (verificada localmente e no GitHub Actions)
 
 Conforme [D15](decisoes.md), usar o slog existente para registrar método, padrão da rota, status, duração em milissegundos e ID da requisição. Devolver o mesmo ID em `X-Request-ID`. Para erros de validação do cadastro, incluir campo e código estável do motivo, como `senha_curta`. Omitir valores enviados, parâmetros da URL, cookies, tokens e dados pessoais.
 
@@ -134,6 +134,10 @@ Para aceitar, conferir no navegador o 400 do cadastro e o sucesso após correç�
 ### Verificações gerais
 
 **Testes contínuos.** Usar testes de tabela em Go com relógio controlado para idade, recorrência, fuso, dose e rateio. Rodar integração com PostgreSQL real, duas conexões concorrentes, migrações e falha induzida no meio do lote. Testar rotas com httptest e fluxos com Playwright em dois contextos. Executar go test -race e testes de integração na integração contínua. Validar push e instalação em celulares reais antes do piloto.
+
+### Organização das pendências
+
+O [roteiro de execução](execucao.md) propõe a ordem, o esforço e as dependências por sessão para D28 a D36 e para as validações restantes das etapas 7 e 9. Consulte o [estado atual](STATUS.md) para retomar o trabalho.
 
 ### Próximo item de desenvolvimento • DBeaver local
 
