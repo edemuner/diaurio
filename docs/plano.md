@@ -8,7 +8,7 @@ A primeira entrega deve responder, numa única tela, quais cães comeram hoje, q
 
 ## 2. Experiência e fluxos
 
-Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Histórico no cartão de cada cão e visão conjunta em Hoje. Família e exportação em Mais. O botão **Configurações** dará acesso às preferências conforme [D33 e D34](decisoes.md). Exemplo fictício da tela inicial de um celular em 15/12/2026 às 08:30.
+Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Histórico no cartão de cada cão e visão conjunta em Hoje. Família e exportação em Mais. O botão **Configurações** abre as opções de instalação e notificações conforme [D33](decisoes.md). O ajuste de fuso de D34 aguarda a definição das regras. Exemplo fictício da tela inicial de um celular em 15/12/2026 às 08:30.
 
     Hoje                              Família
     1 atrasada    2 pendentes    4 concluídas
@@ -159,7 +159,7 @@ Em cada entrega, atualizar o [contrato HTTP](../api/openapi.yaml), os testes e o
 
 ### Tarefas seguintes • Configurações e primeiro uso
 
-1. **Criar a página Configurações ([D33](decisoes.md)).** Oferecer um botão visível em Hoje, mesmo sem família, e um caminho de volta. Retirar de Hoje a seção de instalação e avisos. Na nova página, explicar separadamente como instalar o aplicativo e como receber lembretes e avisos de cuidados. Conferir os estados de instalação e de permissão, inclusive quando o servidor não envia notificações.
+1. **Criar a página Configurações ([D33](decisoes.md), [B1 concluída](STATUS.md)).** Oferecer um botão visível em Hoje, mesmo sem família, e um caminho de volta. Retirar de Hoje a seção de instalação e avisos. Na nova página, explicar separadamente como instalar o aplicativo e como receber lembretes e avisos de cuidados. Conferir os estados de instalação e de permissão, inclusive quando o servidor não envia notificações.
 2. **Mover o fuso para Configurações ([D34](decisoes.md)).** Permitir criar a família informando apenas o nome. Exibir a família e seu fuso em Configurações. Antes da implementação, definir o fuso inicial, quem pode alterá-lo e o efeito sobre as recorrências existentes. Testar duas famílias em fusos diferentes, inclusive durante a virada do dia, sem alterar os horários da outra família.
 3. **Destacar Cadastrar cão ([D35](decisoes.md)).** Sem família, mostrar a ação e explicar que uma pessoa pode criar a própria família ou entrar por convite. Após a escolha, levar ao cadastro com a família identificada. Para membros ativos, oferecer acesso direto, inclusive a quem não administra a família. Conferir com zero, um e três cães, com agenda cheia e com duas famílias. Evitar que seja preciso percorrer todos os cartões e gastos.
 

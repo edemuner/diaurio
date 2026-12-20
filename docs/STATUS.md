@@ -1,14 +1,23 @@
 # Estado do DiÁUrio
 
-Atualizado em 19/12/2026.
+Atualizado em 20/12/2026.
 
 **Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2 e 3 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A foi implementado e verificado localmente e no GitHub Actions. O próximo passo é **B1 (D33)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A foi implementado e verificado localmente e no GitHub Actions. B1 foi implementada e verificada localmente. O próximo passo é **B2 (D34)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
+
+## B1 • Configurações
+
+Em 20/12/2026, conforme [D33 e D38](decisoes.md), partimos de `a3e36b4` com desenvolvimento e teste de navegador em paralelo. Cerca de seis minutos até a conferência da versão local, incluindo compilação e testes. Sem alteração da API ou do banco.
+
+- O botão **Configurações** fica no cabeçalho de Hoje, inclusive sem família. A [página](../internal/web/index.html) separa Instalação e Notificações. O [cliente](../internal/web/app.js) preserva os formulários de Hoje na navegação e consulta o estado dos avisos sem pedir permissão. A consulta poderá ser usada em C9. A mensagem fixa dos formulários de tarefa e tratamento continua em U04.
+- O [teste de Configurações](../tests/e2e/configuracoes.cjs) passou a 320 × 680 nos dois temas, com foco, teclado, rascunho, retorno pelo botão e pelo navegador, instalação manual e simulada, permissão bloqueada, servidor sem VAPID, ativação e desativação simuladas e perda da sessão. Na revisão visual, ajustamos o cabeçalho para manter **Sair** na mesma linha a 320 pixels. O axe-core não apontou violações nas regras verificadas nos dois temas.
+- O [teste da família](../tests/e2e/familia.cjs) passou após identificar o link DiÁUrio pelo papel acessível, pois o nome também aparece na explicação de instalação. Conferimos dois responsáveis, três cães, outra família isolada, autoria, reenvio, concorrência, sincronização, reconexão e exportação. Passaram [acesso](../tests/e2e/acesso.cjs) e [instalação da PWA](../tests/e2e/instalacao.cjs) com dois avisos simulados. O service worker removeu o cache de teste da versão 10 e guardou a nova página e o JavaScript na versão 11.
+- Passaram a sintaxe JavaScript, `go vet ./...`, `sh deploy/check.sh` com PostgreSQL, detector de corridas, reinício e saúde 200, 503 e 200, os links locais e `git diff --check`. No Docker Desktop, atualizamos apenas o contêiner da aplicação e conferimos a saúde e os três arquivos servidos. Veja o [guia local](local.md#configurações). A entrega real de avisos nos celulares segue pendente.
 
 ## Bloco A • Ambiente e acesso
 
@@ -32,8 +41,8 @@ Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir d
 
 O bloco B do [roteiro](execucao.md) cobre a navegação e o primeiro uso conforme [D33 a D35](decisoes.md).
 
-1. **B1 (D33). Criar a página Configurações.** Incluir um botão em Hoje e separar a instalação do aplicativo das notificações.
-2. **B2 a B4 (D34). Mover o fuso horário para Configurações.** Decidir a política de fuso, retirar o campo de Nova família e identificar a família a que o ajuste se aplica.
+1. **B2 (D34). Definir a política de fuso.** Escolher o fuso inicial e quem pode alterá-lo. Comparar manter o fuso das séries atuais com reprogramar as pendências futuras, incluindo intervalos, doses assumidas, adiamentos e avisos.
+2. **B3 e B4 (D34). Mover o fuso horário para Configurações.** Após a decisão, implementar a regra, retirar o campo de Nova família e identificar a família a que o ajuste se aplica.
 3. **B5 (D35). Facilitar o cadastro de cães.** Mostrar o caminho mesmo para quem ainda não participa de uma família.
 
 ### Tickets de usabilidade

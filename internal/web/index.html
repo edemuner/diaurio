@@ -85,9 +85,12 @@ dialog header button{font-size:.9rem}
 .review .message{white-space:pre-line}
 form[action="/atividades"] button{width:100%}
 #connection{position:sticky;top:.25rem;z-index:1}
-#device{font-size:.92rem;margin:.5rem 0}
-#device p{margin:.5rem 0}
-#device[open]{background:var(--paper);padding:.25rem 1rem 1rem;border-radius:1rem}
+body>header,#settings header{flex-wrap:wrap;gap:.4rem}
+body>header h1{margin-right:auto}
+body>header button,#back{min-height:44px;font-size:.88rem;padding:.45rem .55rem}
+#settings header{margin-top:1rem}
+#settings p{margin:.6rem 0;font-size:.94rem}
+#settings [role=status]{border-left:3px solid var(--accent);padding-left:.65rem;font-weight:600}
 button:disabled{opacity:.65;cursor:wait}
 [hidden]{display:none!important}
 html{scroll-padding-block:3.5rem 5rem}
@@ -95,6 +98,8 @@ nav{display:flex;flex-wrap:wrap;background:var(--paper);border-top:1px solid #79
 nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:.84rem}
 .shortcuts{margin-top:.45rem;padding:.4rem .6rem;min-height:44px;font-size:.88rem}
 @media(max-width:360px){
+  body>header h1{font-size:1.1rem}
+  body>header button{padding-inline:.35rem}
   .counts{grid-template-columns:1fr}
   .counts span{display:flex;justify-content:space-between}
   .counts span+span{border:0}
@@ -104,19 +109,29 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 </style>
 <body>
 <header><h1><a href="/" data-home>DiÁUrio</a></h1>
+<button type="button" id="preferences" class="secondary" hidden>Configurações</button>
 <form method="post" action="/sair" hidden><button>Sair</button></form></header>
 <div id="connection" role="status"></div>
-<details id="device" hidden>
-<summary>Instalação e avisos</summary>
-<p>Para instalar, use o menu do navegador ou Compartilhar e escolha Adicionar à Tela de Início.</p>
-<button id="install" class="secondary" hidden>Instalar no aparelho</button>
-<p>Os avisos omitem nomes e detalhes. Confira sempre as pendências em Hoje.</p>
-<p id="pushStatus" role="status"></p>
-<button id="push" hidden>Ativar avisos</button>
-</details>
-<main>
+<main id="content">
 <noscript>Ative o JavaScript para usar o DiÁUrio.</noscript>
 <p id="loading" role="status">Carregando…</p>
+</main>
+<main id="settings" hidden>
+<header><h2 tabindex="-1">Configurações</h2>
+<button type="button" id="back" class="secondary">Voltar para Hoje</button></header>
+<section>
+<h3>Instalação</h3>
+<p>Adicione o ícone do DiÁUrio à tela de início. As notificações são opcionais.</p>
+<p id="installStatus" role="status"></p>
+<button type="button" id="install" class="secondary" hidden>Instalar no aparelho</button>
+</section>
+<section>
+<h3>Notificações</h3>
+<p>Receba lembretes da agenda e avisos quando outra pessoa registrar um cuidado. Os avisos omitem nomes e detalhes.</p>
+<p id="pushStatus" role="status"></p>
+<button type="button" id="push" hidden>Ativar avisos</button>
+<p>Os avisos podem atrasar ou falhar. Confira Hoje antes de agir.</p>
+</section>
 </main>
 
 <template id="notice">

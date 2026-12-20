@@ -1,4 +1,4 @@
-const main = document.querySelector('main')
+const main = document.querySelector('#content')
 const logout = document.querySelector('body > header form')
 const clone = id => document.getElementById(id).content.cloneNode(true)
 
@@ -736,6 +736,7 @@ async function home(confirmation) {
     }
     renderHome(state)
     sync()
+    if (history.state?.settings) return showSettings(true)
     if (confirmation) {
       const success = notice('success', confirmation)
       main.prepend(success)
@@ -859,6 +860,7 @@ document.addEventListener('submit', event => {
 document.addEventListener('click', event => {
   if (!event.target.closest('[data-home]')) return
   event.preventDefault()
+  if (!settings.hidden) return history.back()
   perform(() => {
     if (main.querySelector('form[action="/aceitar"]')) sessionStorage.removeItem('convite')
     return home()
@@ -874,13 +876,41 @@ function start() {
 }
 
 const connectionStatus = document.querySelector('#connection')
-const device = document.querySelector('#device')
+const preferences = document.querySelector('#preferences')
+const settings = document.querySelector('#settings')
 const statusText = document.querySelector('#pushStatus')
 const pushButton = document.querySelector('#push')
 const install = document.querySelector('#install')
 let snapshot, stream, pending, disconnected = false
 let generation = 0
 let reconnectTimer
+
+// O fragmento da URL é reservado aos convites. Manter Hoje montado preserva os formulários.
+function showSettings(open) {
+  main.hidden = open
+  settings.hidden = !open
+  preferences.hidden = open || !snapshot
+  document.title = open ? 'Configurações · DiÁUrio' : 'Hoje · DiÁUrio'
+  if (open) {
+    showInstallation()
+    loadPush()
+    settings.querySelector('h2').focus()
+  } else {
+    pushRequest++
+    pushButton.onclick = null
+    if (snapshot) preferences.focus()
+  }
+  window.scrollTo(0, 0)
+}
+
+preferences.onclick = () => {
+  history.pushState({settings: true}, '')
+  showSettings(true)
+}
+settings.querySelector('#back').onclick = () => history.back()
+window.addEventListener('popstate', () => {
+  if (snapshot && !location.hash) showSettings(!!history.state?.settings)
+})
 
 function renderHome(state) {
   snapshot = state
@@ -909,22 +939,23 @@ function connection(lost) {
       place.prepend(warning)
     }
   }
-  for (const button of document.querySelectorAll('main button:not([data-home], dialog header button), form[action="/sair"] button, #push')) {
+  for (const button of document.querySelectorAll('#content button:not([data-home], dialog header button), form[action="/sair"] button, #push')) {
     button.disabled = lost
   }
 }
 
 function stopSync() {
+  generation++
   stream?.close()
   stream = snapshot = null
   pending = false
-  device.open = false
-  device.hidden = true
+  if (history.state?.settings) history.replaceState(null, '')
+  showSettings(false)
   connectionStatus.replaceChildren()
 }
 
 function sync() {
-  device.hidden = false
+  preferences.hidden = !settings.hidden
   if (!stream && 'EventSource' in window) {
     stream = new EventSource('/eventos')
     stream.onmessage = refresh
@@ -952,8 +983,10 @@ async function refresh() {
   try {
     const state = await api('/hoje')
     if (generation !== current || !navigator.onLine) return
-    if (disconnected) connection(false)
+    const reconnected = disconnected
+    if (reconnected) connection(false)
     if (!state.autenticado) return account(notice('error', 'Entre novamente.'))
+    if (reconnected && !settings.hidden) loadPush()
     if (JSON.stringify(snapshot) === JSON.stringify(state)) return
     const sameAccess = state.usuario === snapshot.usuario &&
       snapshot.familias.every(group => state.familias.some(g => g.id === group.id))
@@ -972,7 +1005,7 @@ async function refresh() {
     }
     renderHome(state)
     if (!sameAccess) {
-      device.open = false
+      if (!settings.hidden) loadPush()
       stream?.close()
       stream = null
       sync()
@@ -997,86 +1030,119 @@ setInterval(() => {
   refresh()
 }, 30000)
 
+const installStatus = document.querySelector('#installStatus')
+let installPrompt
+let installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+
+function showInstallation() {
+  install.hidden = installed || !installPrompt
+  installStatus.textContent = installed
+    ? 'DiÁUrio instalado neste aparelho.'
+    : installPrompt ? 'Instalação disponível neste navegador.'
+    : 'Procure “Instalar aplicativo” no menu do navegador. No iPhone, use Compartilhar → Adicionar à Tela de Início.'
+}
+
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault()
-  install.hidden = false
-  install.onclick = () => {
-    install.hidden = true
-    event.prompt()
-  }
+  installPrompt = event
+  showInstallation()
 })
-window.addEventListener('appinstalled', () => { install.hidden = true })
+install.onclick = async () => {
+  const prompt = installPrompt
+  installPrompt = null
+  showInstallation()
+  try {
+    await prompt.prompt()
+    const {outcome} = await prompt.userChoice
+    if (!installed && outcome === 'accepted') installStatus.textContent = 'Instalação solicitada. Aguarde a confirmação do aparelho.'
+  } catch {
+    if (!installed) installStatus.textContent = 'Não foi possível abrir a instalação. Tente pelo menu do navegador.'
+  }
+}
+window.addEventListener('appinstalled', () => {
+  installed = true
+  installPrompt = null
+  showInstallation()
+})
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {})
   navigator.serviceWorker.addEventListener('message', refresh)
 }
 
-function pushState(active) {
-  pushButton.hidden = false
-  pushButton.textContent = active ? 'Desativar avisos' : 'Ativar avisos'
-  statusText.textContent = active
-    ? 'Avisos ativos neste aparelho até sair ou a sessão expirar.'
-    : 'Avisos desativados neste aparelho.'
+// O estado pode ser consultado sem abrir a página nem pedir permissão.
+async function pushState() {
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) {
+    return {status: 'unsupported'}
+  }
+  if (Notification.permission === 'denied') return {status: 'blocked'}
+  const config = await api('/avisos')
+  if (!config.chave) return {status: 'unavailable'}
+  const registration = await navigator.serviceWorker.getRegistration()
+  if (!registration?.active) return {status: 'starting'}
+  const manager = registration.pushManager
+  const subscription = await manager.getSubscription()
+  const active = config.ativo && subscription && Notification.permission === 'granted'
+  return {status: active ? 'active' : 'inactive', manager, subscription, key: config.chave}
 }
 
-device.ontoggle = async () => {
-  if (!device.open) return
+const pushMessages = {
+  unsupported: 'Avisos indisponíveis neste navegador. No iPhone, abra pela Tela de Início.',
+  blocked: 'Avisos bloqueados. Permita notificações para este site nas configurações do navegador.',
+  unavailable: 'O servidor ainda não está configurado para enviar avisos.',
+  starting: 'O serviço de avisos deste navegador ainda não está ativo. Reabra o aplicativo e tente novamente.',
+  active: 'Avisos ativos neste aparelho até sair ou a sessão expirar.',
+  inactive: 'Avisos desativados neste aparelho.'
+}
+
+let pushRequest = 0
+
+async function loadPush() {
+  const current = ++pushRequest
   pushButton.hidden = true
+  pushButton.onclick = null
   statusText.textContent = 'Consultando avisos…'
-  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) {
-    statusText.textContent = 'Avisos indisponíveis neste navegador. No iPhone, abra pela Tela de Início.'
-    return
-  }
   try {
-    const config = await api('/avisos')
-    if (Notification.permission === 'denied') {
-      statusText.textContent = 'Avisos bloqueados no navegador. As pendências continuam em Hoje.'
-      return
-    }
-    if (!config.chave) {
-      statusText.textContent = 'O servidor ainda não está configurado para enviar avisos.'
-      return
-    }
-    const registration = await navigator.serviceWorker.getRegistration()
-    if (!registration?.active) {
-      statusText.textContent = 'O serviço de avisos deste navegador ainda não está ativo. Reabra o aplicativo e tente novamente.'
-      return
-    }
-    const manager = registration.pushManager
-    let subscription = await manager.getSubscription()
-    let active = config.ativo && !!subscription
-    pushState(active)
-    pushButton.onclick = () => perform(async () => {
-      try {
-        if (active) {
-          await api('/avisos/desativar', {})
-          active = false
-          pushState(false)
-          await subscription.unsubscribe()
-          subscription = null
-          return
-        }
-        if (await Notification.requestPermission() !== 'granted') {
-          statusText.textContent = 'Avisos não autorizados. As pendências continuam em Hoje.'
-          pushButton.hidden = Notification.permission === 'denied'
-          return
-        }
-        const key = Uint8Array.from(atob(config.chave.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0))
-        subscription ||= await manager.subscribe({userVisibleOnly: true, applicationServerKey: key})
-        const {endpoint, keys} = subscription.toJSON()
-        await api('/avisos', {endpoint, keys})
-        active = true
-        pushState(true)
-      } catch (error) {
-        if (error.status === 401) return account(notice('error', error.message))
-        statusText.textContent = error.status ? error.message
-          : 'Não foi possível confirmar a alteração. Confira a conexão e as permissões do navegador e tente novamente.'
-      }
-    })
+    const state = await pushState()
+    if (current !== pushRequest) return
+    statusText.textContent = pushMessages[state.status]
+    if (state.status !== 'active' && state.status !== 'inactive') return
+    pushButton.hidden = false
+    pushButton.textContent = state.status === 'active' ? 'Desativar avisos' : 'Ativar avisos'
+    pushButton.onclick = () => perform(() => togglePush(state))
   } catch (error) {
+    if (current !== pushRequest) return
     if (error.status === 401) return account(notice('error', error.message))
     statusText.textContent = error.status ? error.message : 'Não foi possível consultar os avisos. Tente novamente.'
   }
 }
+
+async function togglePush(state) {
+  try {
+    if (state.status === 'active') {
+      await api('/avisos/desativar', {})
+      await state.subscription.unsubscribe()
+    } else {
+      const permission = await Notification.requestPermission()
+      if (permission !== 'granted') {
+        statusText.textContent = permission === 'denied' ? pushMessages.blocked : 'Avisos não autorizados. As pendências continuam em Hoje.'
+        pushButton.hidden = permission === 'denied'
+        return
+      }
+      const key = Uint8Array.from(atob(state.key.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0))
+      const subscription = state.subscription || await state.manager.subscribe({userVisibleOnly: true, applicationServerKey: key})
+      const {endpoint, keys} = subscription.toJSON()
+      await api('/avisos', {endpoint, keys})
+    }
+    if (!settings.hidden) await loadPush()
+  } catch (error) {
+    if (error.status === 401) return account(notice('error', error.message))
+    statusText.textContent = error.status ? error.message
+      : 'Não foi possível confirmar a alteração. Confira a conexão e as permissões do navegador e tente novamente.'
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !settings.hidden && !main.hasAttribute('aria-busy')) loadPush()
+})
 window.addEventListener('hashchange', start)
 start()

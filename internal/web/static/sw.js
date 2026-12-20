@@ -1,4 +1,4 @@
-const cacheName = 'diaurio-static-10'
+const cacheName = 'diaurio-static-11'
 const assets = ['/', '/app.js', '/manifest.webmanifest', '/icone-192.png', '/icone-512.png']
 
 self.addEventListener('install', event => {

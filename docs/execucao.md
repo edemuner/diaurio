@@ -1,6 +1,6 @@
 # Execução das pendências do DiÁUrio
 
-Proposta de 18/12/2026 sobre o código de `23275cc` e a fila de 18/12. O bloco A foi autorizado em [D37](decisoes.md) e implementado em 18 e 19/12. A próxima unidade é **B1 (D33)**. O [estado](STATUS.md) indica o que já foi entregue. Valem as aprovações do [registro de decisões](decisoes.md), os critérios do [plano](plano.md) e os [15 tickets](usabilidade.md). D36 colocou os tickets na fila. Este roteiro não aprova implementação, decisões em aberto nem uso de dados reais.
+Proposta de 18/12/2026 sobre o código de `23275cc` e a fila de 18/12. O bloco A foi autorizado em [D37](decisoes.md) e implementado em 18 e 19/12. A sessão B1 foi executada em 20/12 conforme [D38](decisoes.md). A próxima unidade é **B2 (D34)**. O [estado](STATUS.md) indica o que já foi entregue. Valem as aprovações do [registro de decisões](decisoes.md), os critérios do [plano](plano.md) e os [15 tickets](usabilidade.md). D36 colocou os tickets na fila. Este roteiro não aprova implementação, decisões em aberto nem uso de dados reais.
 
 ## Esforço e ordem
 
@@ -17,7 +17,7 @@ Proposta de 18/12/2026 sobre o código de `23275cc` e a fila de 18/12. O bloco A
 | P | Piloto, pendências das etapas 7 e 9 | 5 | 8–14 |
 | **Total** | **Cenário base** | **45** | **70–125** |
 
-A estimativa inicial de A e B era de **11 sessões e 17–30 h**. Após A, restam as cinco sessões de B para esse marco. Se D34 exigir reprogramar séries existentes, o total geral passa a **47 sessões e 74–133 h**. As maiores incertezas estão em B2 (fuso), C3 (encerramento de séries) e R1 (correções). Antecipar essas discussões enquanto A avança.
+A estimativa inicial de A e B era de **11 sessões e 17–30 h**. Após A e B1, restam quatro sessões de B para esse marco. Se D34 exigir reprogramar séries existentes, o total geral passa a **47 sessões e 74–133 h**. As maiores incertezas estão em B2 (fuso), C3 (encerramento de séries) e R1 (correções). Preparar a decisão de fuso em B2.
 
 As faixas são estimativas iniciais por complexidade, sem medições de sessões anteriores. Elas indicam horas de trabalho ativo de um agente por sessão, incluindo leitura, alteração, testes, revisão, documentação e publicação. Em V e P contam as horas de condução e registro da atividade, sem multiplicar pelo número de participantes. Excluem espera por decisões, infraestrutura, CI, disponibilidade das pessoas e correção de defeitos novos. O ensaio P5 ocupa um dia de calendário. Recalibrar com horas e contexto observados em A1 a A3 e na primeira alteração de banco.
 

@@ -98,6 +98,7 @@ Com Node.js 24, Google Chrome e a aplicação em um ambiente descartável, execu
 deps=$(mktemp -d)
 npm install --prefix "$deps" --ignore-scripts playwright-core@1.66.0
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/acesso.cjs
+NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/configuracoes.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/familia.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/instalacao.cjs
 ```
@@ -189,6 +190,17 @@ Confira `metodo`, `rota`, `status`, `duracao_ms`, `campo` igual a `senha` e `mot
 
 A validação de campo também registra códigos para família, perfil, foto e pesagem, como `fuso_invalido` e `peso_invalido`. O servidor gera o ID a cada requisição. A rota usa o padrão registrado e fica vazia quando nenhuma rota foi selecionada. Os eventos de acesso omitem valores do formulário, parâmetros da URL, cookies e tokens.
 
+## Configurações
+
+Para atualizar a interface de B1, rode `docker compose up --build --wait` com COMPOSE_FILE definido como na primeira execução. Feche todas as abas e janelas do aplicativo e reabra com conexão para atualizar os arquivos da PWA. B1 não exige migração de banco nem mudança de API.
+
+Em **Hoje**, toque em **Configurações** ao lado de **Sair**. O botão aparece mesmo antes de criar uma família. **Voltar para Hoje** e o comando de voltar do navegador retornam ao formulário em edição. Recarregar a página pode descartar o preenchimento.
+
+- **Instalação** explica como adicionar o ícone à tela de início. Use **Instalar no aparelho** quando o navegador oferecer essa opção. Ao abrir pelo ícone em modo independente, confira a indicação de aplicativo instalado.
+- **Notificações** informa se este aparelho pode receber avisos. A solicitação de permissão só ocorre após tocar em **Ativar avisos**. Se a permissão estiver bloqueada, libere as notificações do site no navegador. Sem VAPID, a tela informa a indisponibilidade do envio. Instalar não ativa os avisos.
+
+O [teste de Configurações](../tests/e2e/configuracoes.cjs) cria uma conta sem família, verifica a navegação nos dois temas e simula a oferta de instalação, o serviço de notificações e a assinatura. A perda da sessão é verificada com a API local.
+
 ## Etapa 7 • Instalação e avisos
 
 Com o arquivo Compose definido como na primeira execução, use `docker compose up --build --wait`. A [migração 007](../migrations/007_avisos.sql) acrescenta revisões, assinaturas e fila. Os horários já cadastrados continuam válidos. A reversão elimina a fila e as assinaturas. Faça uma cópia antes de atualizar. Em restaurações de teste, deixe VAPID desativado para evitar avisos reais.
@@ -210,7 +222,7 @@ A chave privada usa 32 bytes em base64url sem preenchimento. O servidor deriva a
 
 ### Demonstração nos dois celulares
 
-1. Abra a URL HTTPS e instale pelo menu do navegador ou por **Compartilhar → Adicionar à Tela de Início**. Abra pelo ícone e entre com duas contas da mesma família. Em **Instalação e avisos**, ative os avisos em cada aparelho. A escolha vale até desativar, sair ou expirar a sessão.
+1. Abra a URL HTTPS e instale pelo menu do navegador ou por **Compartilhar → Adicionar à Tela de Início**. Abra pelo ícone e entre com duas contas da mesma família. Em **Hoje → Configurações → Notificações**, toque em **Ativar avisos** em cada aparelho. A escolha vale até desativar, sair ou expirar a sessão.
 2. Com dados de teste, agende uma tarefa para Mel cinco minutos à frente no fuso da família, atribua a João e escolha dois minutos de antecedência. Confira a atualização em Hoje nos dois aparelhos. Com a tela bloqueada, confira o lembrete de João, sem nome, medicamento ou dose. Abra o aviso e consulte Hoje.
 3. Registre a conclusão na conta de João. Confira o aviso de Ana e a autoria na agenda. Sem atribuição, o lembrete vai para todos os responsáveis ativos inscritos. As conclusões e atividades avulsas avisam os outros responsáveis uma vez por operação e aparelho.
 4. Desative os avisos e recuse a permissão no navegador. Confira outra pendência. Em modo avião, verifique a indicação de desconexão e o bloqueio de gravações. Na outra conta, adie o aviso. Reconecte e confira o novo horário. Se um formulário estiver aberto, conclua ou feche a edição para ver a alteração. Nenhuma gravação é reenviada automaticamente.

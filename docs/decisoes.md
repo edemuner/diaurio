@@ -66,6 +66,8 @@ D36. Em 18/12/2026, o solicitante pediu que todas as observações da [revisão 
 
 D37. Em 18/12/2026, o solicitante autorizou a execução do bloco A do [roteiro](execucao.md) com agentes e paralelismo a critério da coordenação. O escopo cobre A1 a A6 (D28 a D32), sem ressalvas adicionais. As decisões em aberto dos demais blocos continuam pendentes.
 
+D38. Em 20/12/2026, o solicitante pediu a implementação do próximo passo de melhorias e permitiu o uso de agentes em paralelo. A sessão B1 do [roteiro](execucao.md) executa D33, com acesso a Configurações em Hoje, retorno e opções distintas para instalação e notificações. A política de fuso de D34 continua em aberto para B2.
+
 ## Detalhes de implementação da etapa 9
 
 Em 17/12/2026, adotamos as escolhas abaixo para executar D27. Elas complementam D04 e D07 e preservam as decisões anteriores.

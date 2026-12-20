@@ -117,7 +117,7 @@ async function routine(ana, joao, bia, group) {
   const open = page => page.getByRole('dialog')
   const card = (page, index) => page.locator('article').nth(index)
   const refresh = async page => {
-    await Promise.all([page.waitForResponse(base + '/hoje'), page.getByText('DiÁUrio').click()])
+    await Promise.all([page.waitForResponse(base + '/hoje'), page.getByRole('link', {name: 'DiÁUrio'}).click()])
     await page.waitForFunction(() => !document.querySelector('main').hasAttribute('aria-busy'))
   }
   const save = page => open(page).getByText('Registrar agora').click()
@@ -239,9 +239,10 @@ async function agenda(ana, joao, bia, group) {
   await ana.getByText('Aviso adiado.').waitFor()
   await row(joao).getByText(/Aviso adiado/).waitFor()
   await joao.context().grantPermissions([], {origin: base})
-  await joao.getByText('Instalação e avisos').click()
+  await joao.getByRole('button', {name: 'Configurações'}).click()
   await joao.getByText(/Avisos bloqueados/).waitFor()
-  await joao.getByText('Instalação e avisos').click()
+  await joao.getByRole('button', {name: 'Voltar para Hoje'}).click()
+  await row(joao).waitFor()
   assert.match(await row(joao).innerText(), /07:45.*Aviso adiado.*09:20/s)
   assert.equal((await (await bia.request.get(base + '/hoje')).json()).familias[0].agenda.length, 0)
   for (const page of [ana, joao]) {
@@ -273,7 +274,7 @@ async function medication(ana, joao, bia, group) {
   const review = page => row(page).getByText('Revisar dose').click()
   const card = page => page.locator('article').first()
   const refresh = async page => {
-    await Promise.all([page.waitForResponse(base + '/hoje'), page.getByText('DiÁUrio').click()])
+    await Promise.all([page.waitForResponse(base + '/hoje'), page.getByRole('link', {name: 'DiÁUrio'}).click()])
     await page.waitForFunction(() => !document.querySelector('main').hasAttribute('aria-busy'))
   }
   await card(ana).getByText('Medicamento').click()
@@ -626,7 +627,7 @@ async function test() {
       }
       await card.getByText('9,125 kg').waitFor()
     }
-    await joao.getByText('DiÁUrio').click()
+    await joao.getByRole('link', {name: 'DiÁUrio'}).click()
     await joao.locator('article').last().waitFor()
     await joao.locator('article').first().getByText('Ver perfil').click()
     await joao.getByText('Teste <texto> & "aspas"').waitFor()
@@ -641,7 +642,7 @@ async function test() {
     assert.deepEqual(await Promise.all([send(joao, '5'), send(joao, '5')]), [200, 200])
     assert.equal(await send(joao, '6'), 409)
     const [updated] = await Promise.all([
-      joao.waitForResponse(base + '/hoje'), joao.getByText('DiÁUrio').click()
+      joao.waitForResponse(base + '/hoje'), joao.getByRole('link', {name: 'DiÁUrio'}).click()
     ])
     const { familias } = await updated.json()
     assert.equal(familias.length, 1)
