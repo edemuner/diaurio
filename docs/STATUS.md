@@ -6,7 +6,7 @@ Atualizado em 20/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A foi implementado e verificado localmente e no GitHub Actions. B1 foi implementada e verificada localmente. O próximo passo é **B2 (D34)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A foi implementado e verificado localmente e no GitHub Actions. B1 foi verificada localmente e no GitHub Actions. O próximo passo é **B2 (D34)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
@@ -18,6 +18,7 @@ Em 20/12/2026, conforme [D33 e D38](decisoes.md), partimos de `a3e36b4` com dese
 - O [teste de Configurações](../tests/e2e/configuracoes.cjs) passou a 320 × 680 nos dois temas, com foco, teclado, rascunho, retorno pelo botão e pelo navegador, instalação manual e simulada, permissão bloqueada, servidor sem VAPID, ativação e desativação simuladas e perda da sessão. Na revisão visual, ajustamos o cabeçalho para manter **Sair** na mesma linha a 320 pixels. O axe-core não apontou violações nas regras verificadas nos dois temas.
 - O [teste da família](../tests/e2e/familia.cjs) passou após identificar o link DiÁUrio pelo papel acessível, pois o nome também aparece na explicação de instalação. Conferimos dois responsáveis, três cães, outra família isolada, autoria, reenvio, concorrência, sincronização, reconexão e exportação. Passaram [acesso](../tests/e2e/acesso.cjs) e [instalação da PWA](../tests/e2e/instalacao.cjs) com dois avisos simulados. O service worker removeu o cache de teste da versão 10 e guardou a nova página e o JavaScript na versão 11.
 - Passaram a sintaxe JavaScript, `go vet ./...`, `sh deploy/check.sh` com PostgreSQL, detector de corridas, reinício e saúde 200, 503 e 200, os links locais e `git diff --check`. No Docker Desktop, atualizamos apenas o contêiner da aplicação e conferimos a saúde e os três arquivos servidos. Veja o [guia local](local.md#configurações). A entrega real de avisos nos celulares segue pendente.
+- A [execução 50679983123](https://github.com/edemuner/diaurio/actions/runs/50679983123) do GitHub Actions passou no commit `d4f5638` em 20/12/2026 com `sh deploy/check.sh`. Os testes de navegador foram executados localmente.
 
 ## Bloco A • Ambiente e acesso
 
