@@ -6,7 +6,7 @@ Atualizado em 26/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1 e B3 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. Ambas passaram nos testes locais. O próximo passo proposto é **C1 (U01)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4 e B5 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. O próximo passo proposto é **C1 (U01)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
@@ -18,6 +18,7 @@ Em 26/12/2026, conforme [D41](decisoes.md), o agente de B5 partiu de `8d724c1` e
 - No [Chrome](../tests/e2e/caes.cjs), conferimos dois responsáveis, membro sem administração, convite em outra aba, zero, um e três cães, seis pendências, duas famílias, teclado e foco. A 320 × 680, corrigimos a quebra do botão Fechar e conferimos os dois temas. O axe-core não apontou violações nas regras verificadas. Ao fechar o cadastro, ainda se perde o rascunho. Essa proteção está prevista em C1 e C2.
 - Na versão integrada, passaram os testes de [acesso](../tests/e2e/acesso.cjs), [Configurações](../tests/e2e/configuracoes.cjs), [fuso](../tests/e2e/fuso.cjs), [cães](../tests/e2e/caes.cjs), [família](../tests/e2e/familia.cjs) e [instalação](../tests/e2e/instalacao.cjs). Conferimos o cache da versão 13, fotos, pesagens, autoria, data local, reenvio, isolamento, agenda, gastos, reconexão e exportação.
 - Passaram `sh deploy/check.sh` com PostgreSQL 17, detector de corridas, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, sintaxe JavaScript, OpenAPI 0.13.0, links e `git diff --check`. No Docker Desktop, atualizamos apenas a aplicação. Conferimos o mesmo binário do ensaio, saúde 200, HTML, JavaScript e service worker. O contêiner do banco foi preservado.
+- A [execução 51891577946](https://github.com/edemuner/diaurio/actions/runs/51891577946) do GitHub Actions passou no commit `c9cf8fb` com `sh deploy/check.sh`. Os testes de navegador foram locais.
 
 ## B4 • Fuso em Configurações
 
@@ -27,6 +28,7 @@ Em 26/12/2026, conforme [D41](decisoes.md), os agentes de B4 e B5 partiram de `8
 - No [Chrome](../tests/e2e/fuso.cjs), conferimos duas famílias, duas contas, permissões, erro de fuso inválido, reenvio após outra alteração, sincronização e uma série com fim em São Paulo. Uma tarefa em edição recebeu 409 após a troca e manteve os valores visíveis. Os [testes com PostgreSQL](../migrations/fuso_test.go) cobriram também tratamento e adiamento abertos, dose assumida, reposição, concorrência e reenvio. A [fila](../migrations/avisos_test.go) preservou o lembrete.
 - Em uma cópia descartável com relógio fixo em 01/11/2026 às 03h30 UTC, trocamos o fuso da Casa Verde com três cães por Configurações. Ana e João viram o passeio de João passar de 00h30 de 01/11 para 23h30 de 31/10. A agenda e o aviso acompanharam a troca. O total de novembro de R$ 15,20 deu lugar aos R$ 12,50 de outubro. Conferimos ambos os extratos e a Casa Azul permaneceu igual. A 320 × 680, o axe-core não indicou violações nas regras testadas em Configurações nos dois temas.
 - Passaram os testes de [família](../tests/e2e/familia.cjs), [Configurações](../tests/e2e/configuracoes.cjs) e [instalação](../tests/e2e/instalacao.cjs) com atualização do cache, além de `sh deploy/check.sh` com PostgreSQL 17, detector de corridas, reinício e saúde 200, 503 e 200. Conferimos `go vet ./...`, formatação Go, sintaxe JavaScript, OpenAPI 0.12.0, links e `git diff --check`.
+- A [execução 51891389699](https://github.com/edemuner/diaurio/actions/runs/51891389699) do GitHub Actions passou no commit `9772012` com `sh deploy/check.sh`. Os testes de navegador foram locais.
 
 ## B3 • Fuso da família na API
 
