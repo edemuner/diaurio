@@ -25,6 +25,7 @@ type Task struct {
 	Hours  int    `json:"horas"`
 	End    string `json:"fim"`
 	Lead   int    `json:"antecedencia"`
+	Zone   string `json:"fuso_anterior,omitempty"`
 }
 
 const localMinute = "2006-01-02T15:04"
@@ -70,6 +71,10 @@ func (s Service) Create(ctx context.Context, user string, t Task) (familia.Resul
 
 // Schedule cria a tarefa e os horários na transação de cadastro.
 func (t Task) Schedule(ctx context.Context, tx *sql.Tx, zone, op string) error {
+	// O formulário pode ter ficado aberto durante uma troca de fuso.
+	if t.Zone != "" && t.Zone != zone {
+		return familia.ZoneChanged
+	}
 	loc, err := time.LoadLocation(zone)
 	if err != nil {
 		return err

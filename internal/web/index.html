@@ -119,6 +119,13 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 <main id="settings" hidden>
 <header><h2 tabindex="-1">Configurações</h2>
 <button type="button" id="back" class="secondary">Voltar para Hoje</button></header>
+<section id="zones" hidden>
+<h3>Fuso horário da família</h3>
+<p>A mudança vale para todos. O dia, os horários exibidos e o mês dos gastos podem mudar.</p>
+<p>Novos agendamentos usam o novo fuso. Tarefas e tratamentos já agendados mantêm o fuso original.</p>
+<div></div>
+<datalist id="timeZones"></datalist>
+</section>
 <section>
 <h3>Instalação</h3>
 <p>Adicione o ícone do DiÁUrio à tela de início. As notificações são opcionais.</p>
@@ -149,11 +156,22 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 <label>Senha (8 a 50 caracteres)<input required type="password" name="senha" autocomplete="new-password"></label>
 <button>Criar conta</button></form></section>
 </template>
+<template id="zone">
+<fieldset>
+<legend></legend>
+<p></p>
+<form method="post" action="/familias/fuso">
+<input type="hidden" name="familia"><input type="hidden" name="chave">
+<input type="hidden" name="fuso_anterior">
+<label>Novo fuso horário<input name="fuso" list="timeZones" required maxlength="100" autocapitalize="none" spellcheck="false" placeholder="Ex. America/Manaus"></label>
+<button>Salvar fuso</button>
+</form>
+</fieldset>
+</template>
 <template id="family">
 <section><h2>Nova família</h2>
 <form method="post" action="/familias">
 <label>Nome da família<input required name="nome"></label>
-<label>Fuso horário<input required name="fuso" value="America/Sao_Paulo"></label>
 <button>Criar família</button></form></section>
 </template>
 <template id="group">

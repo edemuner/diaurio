@@ -93,7 +93,7 @@ func testZone(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any) 
 	}
 	now := time.Now().In(loc)
 	end := now.AddDate(0, 0, 10).Format(time.DateOnly)
-	task := agenda.Task{Group: group, Dog: dog, Key: key(), Title: "Antiga", Start: now.Format(time.DateOnly) + "T08:00", End: end, Repeat: "diaria", Lead: 15}
+	task := agenda.Task{Group: group, Dog: dog, Key: key(), Title: "Antiga", Zone: sp, Start: now.Format(time.DateOnly) + "T08:00", End: end, Repeat: "diaria", Lead: 15}
 	check(request(ana, "/tarefas", task), 200, nil)
 	plan := saude.Treatment{Task: agenda.Task{Group: group, Dog: dog, Key: key(), Title: "Reserva", Start: now.Format(time.DateOnly) + "T00:30", Repeat: "unica"}, Dose: "1", Unit: "mL"}
 	check(request(ana, "/tratamentos", plan), 200, nil)
@@ -121,7 +121,20 @@ func testZone(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any) 
 	reused.Zone = "UTC"
 	check(request(ana, path, reused), 409, nil)
 
+	// O reenvio da tarefa já gravada mantém o resultado. Um novo agendamento
+	// ou adiamento baseado no formulário antigo não pode deslocar o horário.
+	check(request(ana, "/tarefas", task), 200, nil)
 	task.Title, task.Key = "Nova", key()
+	plan.Key, plan.Zone = key(), sp
+	stale := agenda.Action{Group: group, Key: key(), ID: dose.ID, Kind: "adiar", Version: 3, Alert: delay.Add(time.Hour).Format("2006-01-02T15:04"), Zone: sp}
+	for path, body := range map[string]any{"/tarefas": task, "/tratamentos": plan, "/ocorrencias": stale} {
+		var problem struct{ Code string }
+		check(request(joao, path, body), 409, &problem)
+		if problem.Code != "fuso_alterado" || revision(group) != before+1 {
+			t.Fatal(path, problem)
+		}
+	}
+	task.Zone = manaus
 	check(request(joao, "/tarefas", task), 200, nil)
 	for _, c := range []*http.Cookie{ana, joao} {
 		f := home(c)

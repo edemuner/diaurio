@@ -15,8 +15,19 @@ async function test() {
       }
     })
     await session.send('ServiceWorker.enable')
+    // Prepare um cache antigo na mesma origem, antes de registrar o service worker.
+    await page.goto(base + '/healthz')
+    await page.evaluate(async () => {
+      const old = await caches.open('diaurio-static-11')
+      await old.put('/app.js', new Response('versão antiga'))
+    })
     await page.goto(base)
     await page.waitForFunction(() => navigator.serviceWorker.controller)
+    await page.waitForFunction(async () => !await caches.has('diaurio-static-11'))
+    for (const path of ['/', '/app.js']) {
+      const cached = await page.evaluate(async path => (await caches.match(path)).text(), path)
+      assert.equal(cached, await (await context.request.get(base + path)).text())
+    }
     assert.deepEqual((await session.send('Page.getInstallabilityErrors')).installabilityErrors, [])
     const app = {manifestId: base + '/'}
     await session.send('PWA.install', app)

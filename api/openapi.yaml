@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.11.0
+  version: 0.12.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
@@ -661,6 +661,7 @@ paths:
               required: [familia, chave, cao, titulo, inicio, repeticao]
               properties:
                 familia: {type: string, format: uuid}
+                fuso_anterior: {$ref: '#/components/schemas/FusoAnterior'}
                 chave: {type: string, pattern: '^[a-f0-9]{32}$'}
                 cao: {type: string, format: uuid}
                 titulo: {type: string, minLength: 1, maxLength: 120}
@@ -701,6 +702,7 @@ paths:
               required: [familia, chave, cao, titulo, dose, unidade, inicio, repeticao]
               properties:
                 familia: {type: string, format: uuid}
+                fuso_anterior: {$ref: '#/components/schemas/FusoAnterior'}
                 chave: {type: string, pattern: '^[a-f0-9]{32}$'}
                 cao: {type: string, format: uuid}
                 titulo: {type: string, minLength: 1, maxLength: 120, description: Nome do medicamento}
@@ -746,6 +748,7 @@ paths:
               required: [familia, chave, ocorrencia, versao, acao]
               properties:
                 familia: {type: string, format: uuid}
+                fuso_anterior: {$ref: '#/components/schemas/FusoAnterior'}
                 chave: {type: string, pattern: '^[a-f0-9]{32}$'}
                 ocorrencia: {type: string, format: uuid}
                 versao: {type: integer, minimum: 1}
@@ -762,7 +765,7 @@ paths:
         '403': {$ref: '#/components/responses/Origem'}
         '404': {$ref: '#/components/responses/Indisponivel'}
         '409':
-          description: chave_reutilizada ou ocorrencia_alterada. No segundo caso, atual contém o estado da ocorrência, incluindo quem assumiu ou concluiu.
+          description: chave_reutilizada, fuso_alterado no adiamento ou ocorrencia_alterada. No último caso, atual contém o estado da ocorrência, incluindo quem assumiu ou concluiu.
           headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
           content:
             application/json:
@@ -930,6 +933,7 @@ components:
       description: >-
         chave_reutilizada indica que a chave foi usada com outros dados ou autoria.
         Confira o registro em Hoje, na agenda ou em Ver gastos antes de enviar novamente.
+        Ao agendar uma tarefa ou tratamento, fuso_alterado indica que o fuso mudou desde a consulta.
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
       content:
         application/json:
@@ -1022,6 +1026,13 @@ components:
             properties:
               cao: {type: string, format: uuid}
               centavos: {type: integer, format: int64, minimum: 0}
+    FusoAnterior:
+      type: string
+      example: America/Sao_Paulo
+      description: >-
+        Fuso exibido ao agendar ou adiar um aviso. Se preenchido e diferente do
+        atual da família, o primeiro envio recebe 409 fuso_alterado. Sem o campo,
+        vale o fuso atual. O reenvio de uma operação já gravada mantém o resultado.
     Repeticao:
       type: string
       enum: [unica, diaria, semanal, intervalo]

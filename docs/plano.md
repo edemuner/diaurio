@@ -8,7 +8,7 @@ A primeira entrega deve responder, numa única tela, quais cães comeram hoje, q
 
 ## 2. Experiência e fluxos
 
-Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Histórico no cartão de cada cão e visão conjunta em Hoje. Família e exportação em Mais. O botão **Configurações** abre as opções de instalação e notificações conforme [D33](decisoes.md). A API já aplica a [política de fuso aprovada em B2](decisoes.md#política-de-fuso-da-família). O controle na tela fica para B4. Exemplo fictício da tela inicial de um celular em 15/12/2026 às 08:30.
+Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Histórico no cartão de cada cão e visão conjunta em Hoje. Família e exportação em Mais. O botão **Configurações** abre as opções de instalação, notificações e [fuso horário da família](decisoes.md#política-de-fuso-da-família). Exemplo fictício da tela inicial de um celular em 15/12/2026 às 08:30.
 
     Hoje                              Família
     1 atrasada    2 pendentes    4 concluídas
@@ -160,7 +160,7 @@ Em cada entrega, atualizar o [contrato HTTP](../api/openapi.yaml), os testes e o
 ### Tarefas seguintes • Configurações e primeiro uso
 
 1. **Criar a página Configurações ([D33](decisoes.md), [B1 concluída](STATUS.md)).** Oferecer um botão visível em Hoje, mesmo sem família, e um caminho de volta. Retirar de Hoje a seção de instalação e avisos. Na nova página, explicar separadamente como instalar o aplicativo e como receber lembretes e avisos de cuidados. Conferir os estados de instalação e de permissão, inclusive quando o servidor não envia notificações.
-2. **Mover o fuso para Configurações ([D34 e D39](decisoes.md#política-de-fuso-da-família)).** Criar a família só com o nome. Mostrar a família e o fuso a todos os membros ativos. Permitir a alteração apenas a administradores ativos daquela família. Explicar que a mudança afeta a exibição e os novos agendamentos. Indicar o fuso original junto à data final de um tratamento quando for diferente do atual. Testar duas famílias na virada do dia e do mês, com uma alteração em apenas uma delas. Conferir o histórico, os gastos, a reposição de horários, as doses assumidas e os avisos adiados e em fila.
+2. **Mover o fuso para Configurações ([D34 e D39](decisoes.md#política-de-fuso-da-família), [B4 concluída](STATUS.md)).** Criar a família só com o nome. Mostrar a família e o fuso a todos os membros ativos. Permitir a alteração apenas a administradores ativos daquela família. Explicar que a mudança afeta a exibição e os novos agendamentos. Indicar o fuso original junto à data final de um tratamento quando for diferente do atual. Testar duas famílias na virada do dia e do mês, com uma alteração em apenas uma delas. Conferir o histórico, os gastos, a reposição de horários, as doses assumidas e os avisos adiados e em fila.
 3. **Destacar Cadastrar cão ([D35](decisoes.md)).** Sem família, mostrar a ação e explicar que uma pessoa pode criar a própria família ou entrar por convite. Após a escolha, levar ao cadastro com a família identificada. Para membros ativos, oferecer acesso direto, inclusive a quem não administra a família. Conferir com zero, um e três cães, com agenda cheia e com duas famílias. Evitar que seja preciso percorrer todos os cartões e gastos.
 
 ### Tarefas seguintes • Revisão de usabilidade

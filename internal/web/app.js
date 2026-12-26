@@ -321,6 +321,7 @@ function newTask(group, patient) {
   dialog.append(form)
   const fields = form.elements
   form.querySelector('small').textContent = 'Horários em ' + group.fuso
+  form.dataset.zone = group.fuso
   fields.familia.value = group.id
   fields.chave.value = key()
   for (const dog of group.caes) fields.cao.add(new Option(dog.nome, dog.id))
@@ -354,6 +355,7 @@ function taskAction(group, item, title, action) {
   fields.ocorrencia.value = item.id
   fields.versao.value = item.versao
   fields.acao.value = action
+  if (delay) form.dataset.zone = group.fuso
   fields.aviso.disabled = !delay
   fields.aviso.closest('label').hidden = !delay
   form.querySelector('p').textContent = delay
@@ -440,7 +442,10 @@ function schedule(view, group) {
     const title = dogs.get(item.cao) + ' · ' + (item.dose ? doseLabel(item) : item.titulo)
     const date = dateTime(item.prevista, group.hoje)
     let rule = repeat[item.repeticao] || 'A cada ' + item.horas + ' h'
-    if (item.dose && item.fim) rule += ' até ' + item.fim.split('-').reverse().join('/')
+    if (item.fim) {
+      rule += ' até ' + item.fim.split('-').reverse().join('/')
+      if (item.fuso_original !== group.fuso) rule += ' (' + item.fuso_original + ')'
+    }
     row.append(element('strong', title), element('small', rule + ' · ' + (item.responsavel || 'Sem atribuição')))
     if (item.conclusao) {
       row.append(element('span', 'Prevista para ' + date),
@@ -715,6 +720,7 @@ async function api(path, data) {
   if (!response.ok) {
     const error = new Error(result.message)
     error.status = response.status
+    error.code = result.code
     error.field = result.field
     error.recentes = result.recentes
     error.atual = result.atual
@@ -762,6 +768,14 @@ async function submit(form) {
   beginAttempt(form)
   const path = form.getAttribute('action')
   const data = new FormData(form)
+  if (form.dataset.zone) data.set('fuso_anterior', form.dataset.zone)
+  if (path === '/familias/fuso') {
+    form.closest('fieldset').querySelector('.notice')?.remove()
+    data.set('fuso', data.get('fuso').trim())
+    if (data.get('fuso') === data.get('fuso_anterior')) {
+      return showError(form, 'A família já usa esse fuso. Escolha um fuso diferente.', 'fuso')
+    }
+  }
   const photo = form.elements.foto?.files[0]
   if (photo?.size > 5 * 1024 * 1024) {
     return showError(form, 'Escolha uma foto de até 5 MiB.', 'foto')
@@ -783,6 +797,11 @@ async function submit(form) {
     }
     result = await api(path, body)
   } catch (error) {
+    if (error.code === 'fuso_alterado') {
+      if (path === '/familias/fuso') return zoneResult(data, false)
+      pending = true
+      return showError(form, 'O fuso da família mudou. Nada foi salvo. Feche esta janela e confira os horários em Hoje antes de preencher novamente.')
+    }
     if (error.atual) {
       const item = error.atual
       const detail = item.dose ? doseState(item) : item.conclusao
@@ -817,6 +836,8 @@ async function submit(form) {
     case '/aceitar':
       sessionStorage.removeItem('convite')
       return home('Convite aceito.')
+    case '/familias/fuso':
+      return zoneResult(data, true)
     case '/familias':
       return home('Família criada.')
     case '/caes':
@@ -878,6 +899,7 @@ function start() {
 const connectionStatus = document.querySelector('#connection')
 const preferences = document.querySelector('#preferences')
 const settings = document.querySelector('#settings')
+const zones = document.querySelector('#zones')
 const statusText = document.querySelector('#pushStatus')
 const pushButton = document.querySelector('#push')
 const install = document.querySelector('#install')
@@ -892,6 +914,11 @@ function showSettings(open) {
   preferences.hidden = open || !snapshot
   document.title = open ? 'Configurações · DiÁUrio' : 'Hoje · DiÁUrio'
   if (open) {
+    const options = zones.querySelector('datalist')
+    if (!options.children.length) {
+      const names = Intl.supportedValuesOf?.('timeZone') || ['America/Sao_Paulo', 'America/Manaus', 'America/Rio_Branco', 'America/Noronha']
+      options.append(...names.map(name => new Option(name, name)))
+    }
     showInstallation()
     loadPush()
     settings.querySelector('h2').focus()
@@ -912,7 +939,55 @@ window.addEventListener('popstate', () => {
   if (snapshot && !location.hash) showSettings(!!history.state?.settings)
 })
 
+// Atualizações da agenda não devem interromper a edição de outro fuso.
+function renderZones(state) {
+  const list = zones.querySelector('div')
+  zones.hidden = !state.familias.length
+  if (snapshot?.usuario !== state.usuario) list.replaceChildren()
+  for (const box of [...list.children]) {
+    if (!state.familias.some(g => g.id === box.dataset.group)) box.remove()
+  }
+  for (const group of state.familias) {
+    const previous = list.querySelector('[data-group="' + group.id + '"]')
+    if (previous?.dataset.zone === group.fuso && !!previous.querySelector('form') === group.administrador) continue
+    const box = clone('zone').firstElementChild
+    box.dataset.group = group.id
+    box.dataset.zone = group.fuso
+    box.querySelector('legend').textContent = 'Família · ' + group.nome
+    box.querySelector('p').textContent = 'Fuso atual · ' + group.fuso
+    const form = box.querySelector('form')
+    if (group.administrador) {
+      form.elements.familia.value = group.id
+      form.elements.fuso_anterior.value = group.fuso
+      form.elements.chave.value = key()
+      form.querySelector('button').disabled = disconnected
+    } else {
+      form.replaceWith(element('small', 'Só administradores podem alterar o fuso.'))
+    }
+    if (previous) previous.replaceWith(box)
+    else list.append(box)
+  }
+}
+
+async function zoneResult(data, saved) {
+  // Ler o estado atual também após um reenvio, que pode confirmar uma troca antiga.
+  await readUpdates()
+  const box = zones.querySelector('[data-group="' + data.get('familia') + '"]')
+  if (!box) return
+  const form = box.querySelector('form')
+  if (saved && form) {
+    form.elements.fuso.value = ''
+    form.elements.chave.value = key()
+  }
+  const message = saved
+    ? notice('success', 'Troca de fuso registrada.')
+    : notice('warning', 'O fuso da família mudou. Confira o fuso atual antes de tentar novamente.')
+  box.querySelector('p').after(message)
+  message.focus()
+}
+
 function renderHome(state) {
+  renderZones(state)
   snapshot = state
   pending = false
   main.replaceChildren(...state.familias.map(family), clone('family'))
@@ -939,7 +1014,7 @@ function connection(lost) {
       place.prepend(warning)
     }
   }
-  for (const button of document.querySelectorAll('#content button:not([data-home], dialog header button), form[action="/sair"] button, #push')) {
+  for (const button of document.querySelectorAll('#content button:not([data-home], dialog header button), form[action="/sair"] button, #zones button, #push')) {
     button.disabled = lost
   }
 }
@@ -948,6 +1023,7 @@ function stopSync() {
   generation++
   stream?.close()
   stream = snapshot = null
+  zones.querySelector('div').replaceChildren()
   pending = false
   if (history.state?.settings) history.replaceState(null, '')
   showSettings(false)
@@ -979,6 +1055,10 @@ async function refresh() {
     if (disconnected) await perform(() => home())
     return
   }
+  return readUpdates()
+}
+
+async function readUpdates() {
   const current = ++generation
   try {
     const state = await api('/hoje')
@@ -987,11 +1067,12 @@ async function refresh() {
     if (reconnected) connection(false)
     if (!state.autenticado) return account(notice('error', 'Entre novamente.'))
     if (reconnected && !settings.hidden) loadPush()
-    if (JSON.stringify(snapshot) === JSON.stringify(state)) return
+    if (!pending && JSON.stringify(snapshot) === JSON.stringify(state)) return
     const sameAccess = state.usuario === snapshot.usuario &&
       snapshot.familias.every(group => state.familias.some(g => g.id === group.id))
     const dialog = main.querySelector('dialog[open]')
     if (sameAccess && (dialog || main.querySelector('details[open] form, form:focus-within, form[data-draft]'))) {
+      renderZones(state)
       pending = true
       const place = dialog || connectionStatus
       if (!place.querySelector('.changed')) {

@@ -72,7 +72,7 @@ A API devolve `code` e `message` nos erros e inclui `field` quando há um campo 
 
 A migração 002 cria contas, sessões, famílias, membros e convites na subida. Para reproduzir em desenvolvimento, use dois perfis de navegador separados e a mesma origem `http://localhost:8080`. O navegador precisa aceitar cookies Secure em localhost. Fora do ambiente local, use HTTPS e preserve o Host no proxy. A interface requer JavaScript. Os POST exigem Origin da própria aplicação.
 
-1. Cadastre Ana com um e-mail fictício e senha de 8 a 50 caracteres. O cadastro já inicia a sessão. Recarregue a página e confirme que a sessão continua ativa. Crie Casa Verde mantendo o fuso inicial `America/Sao_Paulo`. Só o administrador ativo pode criar convites.
+1. Cadastre Ana com um e-mail fictício e senha de 8 a 50 caracteres. O cadastro já inicia a sessão. Recarregue a página e confirme que a sessão continua ativa. Em **Nova família**, informe apenas Casa Verde. O servidor define o fuso inicial `America/Sao_Paulo`. Só o administrador ativo pode criar convites.
 2. Clique em **Criar convite**. Copie o link inteiro e abra no segundo perfil. Em uso real, compartilhe por canal privado. Qualquer pessoa com o link e uma conta elegível pode entrar. O link expira em 24 horas.
 3. Na mesma aba, cadastre João. Confira o nome Casa Verde na prévia. Recarregue e verifique que a entrada na família ainda depende de **Aceitar convite**. Aceite. Na aba de Ana, use **Voltar às famílias**. Ambos devem ver os dois nomes.
 4. Em outro perfil, crie Bia e Casa Azul. Confira que Casa Verde não aparece e que o link usado falha. O teste TestFamilias também força a expiração no banco descartável e simula dois aceites simultâneos.
@@ -81,9 +81,15 @@ O servidor cria conta e sessão na mesma operação. Se o cadastro falhar, nenhu
 
 ### Fuso horário da família
 
-A B3 atualiza só a aplicação. Com `COMPOSE_FILE` definido e o banco local em execução, rode `docker compose up --build --wait --no-deps app`. Não há migração. A tela ainda mostra o campo no cadastro até B4. Na [API](../api/openapi.yaml), envie `{"nome":"Casa Verde"}` em `POST /familias`. O servidor define `America/Sao_Paulo`. Se o cliente antigo informar outro valor, recebe 400.
+A atualização do fuso exige apenas uma nova imagem da aplicação. Com `COMPOSE_FILE` definido e o banco local em execução, rode `docker compose up --build --wait --no-deps app`. Não há migração. Na [API](../api/openapi.yaml), envie `{"nome":"Casa Verde"}` em `POST /familias`. O servidor define `America/Sao_Paulo`. Se o cliente antigo informar outro valor, recebe 400.
 
-Para testar em uma família fictícia, consulte `GET /hoje` na sessão de Ana. Use o identificador e o fuso da família escolhida. Confira se `administrador` é verdadeiro e envie o JSON abaixo em `POST /familias/fuso`, substituindo os valores de exemplo e gerando uma chave nova por edição.
+Em **Hoje → Configurações → Fuso horário da família**, confira o nome e o fuso de cada família. Como Ana, procure ou digite `America/Manaus` em **Novo fuso horário** na Casa Verde e toque em **Salvar fuso**. João pode consultar o valor. Apenas administradores ativos da família veem o formulário de edição.
+
+O dia e o mês dos gastos podem mudar para todos. As datas de nascimento, pesagem e despesa permanecem iguais. Confira o fuso original ao lado do último dia de uma série se ele diferir do atual. Por exemplo, a dose prevista para 00h30 de 01/01 em São Paulo aparece às 23h30 de 31/12 em Manaus. A troca preserva reservas e avisos adiados.
+
+Se o fuso mudar durante o preenchimento de uma tarefa, tratamento ou adiamento, o servidor recusa a gravação. Confira os valores antes de fechar a janela, revise a agenda atualizada e abra o formulário novamente. A PWA envia o campo opcional `fuso_anterior` nessas três operações. Clientes anteriores que omitem o campo usam o fuso vigente ao gravar.
+
+Para testar a troca diretamente na API, consulte `GET /hoje` na sessão de Ana. Use o identificador e o fuso da família escolhida. Confira se `administrador` é verdadeiro e envie o JSON abaixo em `POST /familias/fuso`, substituindo os valores de exemplo e gerando uma chave nova por edição.
 
 ```json
 {"familia":"12345678-1234-4234-8234-123456789abc","chave":"0123456789abcdef0123456789abcdef","fuso_anterior":"America/Sao_Paulo","fuso":"America/Manaus"}
@@ -111,6 +117,7 @@ deps=$(mktemp -d)
 npm install --prefix "$deps" --ignore-scripts playwright-core@1.66.0
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/acesso.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/configuracoes.cjs
+NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/fuso.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/familia.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/instalacao.cjs
 ```
@@ -204,10 +211,11 @@ A validação de campo também registra códigos para família, perfil, foto e p
 
 ## Configurações
 
-Para atualizar a interface de B1, rode `docker compose up --build --wait` com COMPOSE_FILE definido como na primeira execução. Feche todas as abas e janelas do aplicativo e reabra com conexão para atualizar os arquivos da PWA. B1 não exige migração de banco nem mudança de API.
+Para atualizar a interface, rode `docker compose up --build --wait` com COMPOSE_FILE definido como na primeira execução. Feche todas as abas e janelas do aplicativo e reabra com conexão para atualizar os arquivos da PWA. A mudança de interface não exige migração de banco.
 
 Em **Hoje**, toque em **Configurações** ao lado de **Sair**. O botão aparece mesmo antes de criar uma família. **Voltar para Hoje** e o comando de voltar do navegador retornam ao formulário em edição. Recarregar a página pode descartar o preenchimento.
 
+- **[Fuso horário da família](#fuso-horário-da-família)** aparece para membros ativos. Cada família tem seu próprio ajuste.
 - **Instalação** explica como adicionar o ícone à tela de início. Use **Instalar no aparelho** quando o navegador oferecer essa opção. Ao abrir pelo ícone em modo independente, confira a indicação de aplicativo instalado.
 - **Notificações** informa se este aparelho pode receber avisos. A solicitação de permissão só ocorre após tocar em **Ativar avisos**. Se a permissão estiver bloqueada, libere as notificações do site no navegador. Sem VAPID, a tela informa a indisponibilidade do envio. Instalar não ativa os avisos.
 

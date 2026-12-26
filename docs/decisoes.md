@@ -72,6 +72,8 @@ D39. Em 25/12/2026, o solicitante aprovou a [política de fuso da família](#pol
 
 D40. Em 25/12/2026, o solicitante pediu a implementação do próximo passo, B3 do [roteiro](execucao.md), sem ressalvas adicionais. Aplicar D34 e D39 no servidor e na API, com criação pelo nome, controle de acesso à mudança de fuso e sincronização da família. A mudança de interface continua em B4.
 
+D41. Em 26/12/2026, o solicitante autorizou B4 e B5 do [roteiro](execucao.md), com um agente por etapa e sem ressalvas adicionais. B4 aplica D34 e D39 na interface de Configurações e na agenda. B5 executa D35 no primeiro acesso e em Hoje, mantendo o vínculo do cão com a família e o aceite explícito de convites.
+
 ## Política de fuso da família
 
 **Aprovada em B2 (D39).** A família começa em `America/Sao_Paulo`. Todos os membros ativos podem consultar o fuso. Só administradores ativos da própria família podem alterá-lo. O valor inicial independe do aparelho de quem cria a família. A restrição de edição segue o modelo dos convites, pois uma alteração pode mudar o dia e os horários exibidos para todos os responsáveis.
@@ -88,6 +90,10 @@ Ao trocar de São Paulo para Manaus, uma tarefa diária das 08h de São Paulo ap
 | Avisos | Preservar antecedência, instantes já adiados e fila de envio, sem repetir avisos. Interpretar um novo adiamento no fuso atual da família. |
 
 **Alternativa avaliada.** Reprogramar as pendências futuras de horário fixo manteria as 08h no relógio de Manaus, deslocando o instante em uma hora. Seria preciso conciliar as ocorrências já geradas com as próximas, preservar intervalos e reservas e revisar adiamentos e avisos já enfileirados. Conservar o fuso de cada tarefa evita deslocar tratamentos em curso. Em contrapartida, a hora e até a data exibidas podem mudar. Por exemplo, a última dose prevista para 00h30 de 01/01 em São Paulo aparece às 23h30 de 31/12 em Manaus.
+
+## Detalhes de implementação de B4
+
+Em 26/12/2026, conforme D41, a PWA passou a enviar o fuso exibido ao agendar tarefas, tratamentos ou adiar avisos. Consultar o fuso apenas ao abrir a janela ou antes de enviar ainda permitiria uma troca concorrente antes da gravação. A [agenda](../internal/agenda/tarefas.go) compara o campo opcional `fuso_anterior` sob o bloqueio da família. Em caso de divergência, a API devolve 409 e a pessoa pode conferir o preenchimento. Mantemos o reenvio de operações já gravadas e a compatibilidade com clientes que omitem o campo. D39 permanece em vigor.
 
 ## Detalhes de implementação de B3
 

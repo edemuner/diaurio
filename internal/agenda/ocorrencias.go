@@ -39,6 +39,7 @@ type Action struct {
 	Version int    `json:"versao"`
 	Kind    string `json:"acao"`
 	Alert   string `json:"aviso"`
+	Zone    string `json:"fuso_anterior,omitempty"`
 }
 
 type Conflict struct{ Current Occurrence }
@@ -171,6 +172,9 @@ func (s Service) Change(ctx context.Context, user string, a Action) (familia.Res
 		}
 		switch a.Kind {
 		case "adiar":
+			if a.Zone != "" && a.Zone != zone {
+				return familia.ZoneChanged
+			}
 			alert, err := time.ParseInLocation(localMinute, a.Alert, loc)
 			if err != nil || alert.Format(localMinute) != a.Alert || !alert.After(now) || !alert.After(o.Alert) {
 				return validacao.New("aviso", "aviso_invalido", "Escolha um horário futuro após o aviso atual, no fuso da família.")
