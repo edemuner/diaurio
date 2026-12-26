@@ -44,15 +44,17 @@ func validZone(zone string) bool {
 	return err == nil
 }
 
-func (s Service) Create(ctx context.Context, user, name string) error {
+func (s Service) Create(ctx context.Context, user, name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if !validName(name) {
-		return validacao.New("nome", "familia_invalida", "Informe o nome da família com até 100 bytes.")
+		return "", validacao.New("nome", "familia_invalida", "Informe o nome da família com até 100 bytes.")
 	}
-	_, err := s.DB.ExecContext(ctx, `WITH nova AS (
+	var group string
+	err := s.DB.QueryRowContext(ctx, `WITH nova AS (
  INSERT INTO app.familias(nome,fuso) VALUES($1,$2) RETURNING id)
- INSERT INTO app.membros(familia_id,usuario_id,administrador) SELECT id,$3,true FROM nova`, name, InitialZone, user)
-	return err
+ INSERT INTO app.membros(familia_id,usuario_id,administrador) SELECT id,$3,true FROM nova
+ RETURNING familia_id`, name, InitialZone, user).Scan(&group)
+	return group, err
 }
 
 func (s Service) ChangeZone(ctx context.Context, user string, change ZoneChange) (Result, error) {
@@ -127,34 +129,34 @@ func (s Service) Preview(ctx context.Context, user, token string) (string, error
 	return name, err
 }
 
-func (s Service) Accept(ctx context.Context, user, token string) error {
+func (s Service) Accept(ctx context.Context, user, token string) (string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer tx.Rollback()
 	var group string
 	err = tx.QueryRowContext(ctx, "SELECT f.id"+eligible+" FOR UPDATE OF c", digest(token), user).Scan(&group)
 	if err == sql.ErrNoRows {
-		return Unavailable
+		return "", Unavailable
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 	result, err := tx.ExecContext(ctx, `INSERT INTO app.membros(familia_id,usuario_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, group, user)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if n, _ := result.RowsAffected(); n == 0 {
-		return Unavailable
+		return "", Unavailable
 	}
 	result, err = tx.ExecContext(ctx, `UPDATE app.convites SET aceito_por=$2,aceito_em=clock_timestamp()
  WHERE token_hash=$1 AND expira>clock_timestamp() AND aceito_em IS NULL`, digest(token), user)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if n, _ := result.RowsAffected(); n == 0 {
-		return Unavailable
+		return "", Unavailable
 	}
-	return tx.Commit()
+	return group, tx.Commit()
 }

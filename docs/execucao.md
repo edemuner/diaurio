@@ -1,6 +1,6 @@
 # Execução das pendências do DiÁUrio
 
-Proposta de 18/12/2026 sobre o código de `23275cc` e a fila de 18/12. O bloco A foi autorizado em [D37](decisoes.md) e implementado em 18 e 19/12. A sessão B1 foi executada em 20/12 conforme [D38](decisoes.md). Em 25/12, B2 definiu a [política de fuso (D39)](decisoes.md#política-de-fuso-da-família). B3 aplicou a regra no servidor e na API conforme D40. Em 26/12, [D41](decisoes.md) autorizou B4 e B5 com um agente por etapa. B4 levou o fuso para Configurações. O [estado](STATUS.md) indica o que já foi entregue. Valem as aprovações do [registro de decisões](decisoes.md), os critérios do [plano](plano.md) e os [15 tickets](usabilidade.md). D36 colocou os tickets na fila. Este roteiro não aprova implementação, decisões em aberto nem uso de dados reais.
+Proposta de 18/12/2026 sobre o código de `23275cc` e a fila de 18/12. O bloco A foi autorizado em [D37](decisoes.md) e implementado em 18 e 19/12. A sessão B1 foi executada em 20/12 conforme [D38](decisoes.md). Em 25/12, B2 definiu a [política de fuso (D39)](decisoes.md#política-de-fuso-da-família). B3 aplicou a regra no servidor e na API conforme D40. Em 26/12, [D41](decisoes.md) autorizou B4 e B5 com um agente por etapa. B4 levou o fuso para Configurações e B5 destacou o cadastro de cães. A próxima sessão proposta é **C1 (U01)**. O [estado](STATUS.md) indica o que já foi entregue. Valem as aprovações do [registro de decisões](decisoes.md), os critérios do [plano](plano.md) e os [15 tickets](usabilidade.md). D36 colocou os tickets na fila. Este roteiro não aprova implementação, decisões em aberto nem uso de dados reais.
 
 ## Esforço e ordem
 
@@ -17,7 +17,7 @@ Proposta de 18/12/2026 sobre o código de `23275cc` e a fila de 18/12. O bloco A
 | P | Piloto, pendências das etapas 7 e 9 | 5 | 8–14 |
 | **Total** | **Cenário base** | **45** | **70–125** |
 
-A estimativa inicial de A e B era de **11 sessões e 17–30 h**. Após A e B1 a B4, resta B5 para esse marco (2–3 h). D39 mantém o cenário base. As maiores incertezas restantes estão em C3 (encerramento de séries) e R1 (correções).
+A estimativa inicial de A e B era de **11 sessões e 17–30 h**. Os dois blocos foram concluídos. Restam 34 sessões estimadas em 53–95 h. D39 mantém o cenário base. As maiores incertezas restantes estão em C3 (encerramento de séries) e R1 (correções).
 
 As faixas são estimativas iniciais por complexidade, sem medições de sessões anteriores. Elas indicam horas de trabalho ativo de um agente por sessão, incluindo leitura, alteração, testes, revisão, documentação e publicação. Em V e P contam as horas de condução e registro da atividade, sem multiplicar pelo número de participantes. Excluem espera por decisões, infraestrutura, CI, disponibilidade das pessoas e correção de defeitos novos. O ensaio P5 ocupa um dia de calendário. Recalibrar com horas e contexto observados em A1 a A3 e na primeira alteração de banco.
 

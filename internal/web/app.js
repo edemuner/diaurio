@@ -633,6 +633,16 @@ function navigation(view, group) {
   }
 }
 
+function newDog(group, confirmation) {
+  const dialog = panel('Cadastrar cão · ' + group.nome)
+  const form = clone('newDog').firstElementChild
+  form.elements.familia.value = group.id
+  form.elements.chave.value = key()
+  form.elements.nascimento.max = group.hoje
+  if (confirmation) dialog.append(notice('success', confirmation))
+  dialog.append(form)
+}
+
 function family(group) {
   const view = clone('group')
   schedule(view, group)
@@ -652,9 +662,7 @@ function family(group) {
   for (const dog of group.caes) dogs.append(dogCard(dog, group))
   if (!group.administrador) view.querySelector('form[action="/convidar"]').remove()
   for (const input of view.querySelectorAll('[name=familia]')) input.value = group.id
-  const fields = view.querySelector('form[action="/caes"]').elements
-  fields.chave.value = key()
-  fields.nascimento.max = group.hoje
+  view.querySelector('.add-dog').onclick = () => newDog(group)
   navigation(view, group)
   const box = view.querySelector('.export')
   box.querySelector('button').onclick = async () => {
@@ -729,7 +737,7 @@ async function api(path, data) {
   return result
 }
 
-async function home(confirmation) {
+async function home(confirmation, dogFamily) {
   try {
     const state = await api('/hoje')
     connection(false)
@@ -743,6 +751,13 @@ async function home(confirmation) {
     renderHome(state)
     sync()
     if (history.state?.settings) return showSettings(true)
+    if (dogFamily) {
+      const group = state.familias.find(g => g.id === dogFamily)
+      if (group) {
+        main.querySelectorAll('.add-dog')[state.familias.indexOf(group)].focus()
+        return newDog(group, confirmation)
+      }
+    }
     if (confirmation) {
       const success = notice('success', confirmation)
       main.prepend(success)
@@ -764,7 +779,7 @@ async function home(confirmation) {
   }
 }
 
-async function submit(form) {
+async function submit(form, submitter) {
   beginAttempt(form)
   const path = form.getAttribute('action')
   const data = new FormData(form)
@@ -782,7 +797,7 @@ async function submit(form) {
   }
   if (!photo) data.delete('foto')
   if (form.elements.senha) form.elements.senha.value = ''
-  const button = form.querySelector('button')
+  const button = submitter || form.querySelector('button')
   const label = button.textContent
   button.textContent = 'Enviando…'
   let result
@@ -835,11 +850,11 @@ async function submit(form) {
       return home()
     case '/aceitar':
       sessionStorage.removeItem('convite')
-      return home('Convite aceito.')
+      return home('Convite aceito.', button.hasAttribute('data-register-dog') && result.familia)
     case '/familias/fuso':
       return zoneResult(data, true)
     case '/familias':
-      return home('Família criada.')
+      return home('Família criada.', button.hasAttribute('data-register-dog') && result.familia)
     case '/caes':
       return home('Cão cadastrado.')
     case '/despesas':
@@ -876,7 +891,7 @@ async function perform(action) {
 
 document.addEventListener('submit', event => {
   event.preventDefault()
-  perform(() => submit(event.target))
+  perform(() => submit(event.target, event.submitter))
 })
 document.addEventListener('click', event => {
   if (!event.target.closest('[data-home]')) return
@@ -986,14 +1001,45 @@ async function zoneResult(data, saved) {
   message.focus()
 }
 
+function firstDog(form) {
+  const first = clone('firstDog')
+  const start = first.querySelector('button')
+  start.onclick = () => {
+    const create = form.querySelector('button')
+    create.dataset.registerDog = ''
+    create.textContent = 'Criar família e cadastrar cão'
+    start.replaceWith(element('p', 'Para entrar em uma família, abra o link do convite e escolha “Aceitar e cadastrar cão”.'))
+    form.elements.nome.focus()
+  }
+  return first
+}
+
 function renderHome(state) {
   renderZones(state)
   snapshot = state
   pending = false
-  main.replaceChildren(...state.familias.map(family), clone('family'))
-  if (!state.familias.length) {
-    main.prepend(element('p', 'Você ainda não participa de uma família.'))
+  const create = clone('family')
+  main.replaceChildren()
+  if (!state.familias.length) main.append(firstDog(create.querySelector('form')))
+  const families = element('nav', '')
+  families.setAttribute('aria-label', 'Ir para a família')
+  families.className = 'actions'
+  if (state.familias.length > 1) main.append(families)
+  for (const group of state.familias) {
+    const view = family(group)
+    if (state.familias.length > 1) {
+      const heading = view.querySelector('h2')
+      const button = element('button', group.nome)
+      button.className = 'secondary'
+      button.onclick = () => {
+        heading.focus({preventScroll: true})
+        heading.scrollIntoView({block: 'start'})
+      }
+      families.append(button)
+    }
+    main.append(view)
   }
+  main.append(create)
   connectionStatus.replaceChildren()
 }
 

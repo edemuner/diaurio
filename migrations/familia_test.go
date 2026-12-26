@@ -101,7 +101,7 @@ func TestFamilias(t *testing.T) {
 			t.Fatal("o cliente não deve escolher o fuso inicial")
 		}
 	}
-	check(request(ana, "/familias", fields{"nome": "Casa Verde"}), 200)
+	created := check(request(ana, "/familias", fields{"nome": "Casa Verde"}), 200)
 	check(request(bia, "/familias", fields{"nome": "Casa Azul", "fuso": "America/Sao_Paulo"}), 200)
 	home := func(c *http.Cookie) string { return check(request(c, "/hoje", nil), 200) }
 	var state struct {
@@ -112,6 +112,17 @@ func TestFamilias(t *testing.T) {
 		t.Fatal("família ausente")
 	}
 	g := state.Familias[0]
+	checkFamily := func(body string) {
+		t.Helper()
+		var result struct {
+			OK      bool
+			Familia string
+		}
+		if err := json.Unmarshal([]byte(body), &result); err != nil || !result.OK || result.Familia != g.ID {
+			t.Fatal("a resposta deve identificar a família de Hoje")
+		}
+	}
+	checkFamily(created)
 	var today string
 	err = db.QueryRow("SELECT to_char(now() AT TIME ZONE fuso, 'YYYY-MM-DD') FROM app.familias WHERE id=$1", g.ID).Scan(&today)
 	if err != nil || g.Hoje != today || g.Fuso != "America/Sao_Paulo" {
@@ -140,14 +151,16 @@ func TestFamilias(t *testing.T) {
 	if strings.Contains(home(joao), g.ID) {
 		t.Fatal("a prévia não deve aceitar o convite")
 	}
-	results := make(chan int, 2)
+	accepted := make(chan *httptest.ResponseRecorder, 2)
 	for range 2 {
-		go func() { results <- request(joao, "/aceitar", token).Code }()
+		go func() { accepted <- request(joao, "/aceitar", token) }()
 	}
-	a, b := <-results, <-results
-	if !(a == 200 && b == 404 || a == 404 && b == 200) {
-		t.Fatal(a, b)
+	first, second := <-accepted, <-accepted
+	if first.Code != 200 {
+		first, second = second, first
 	}
+	checkFamily(check(first, 200))
+	check(second, 404)
 	check(request(bia, "/aceitar", token), 404)
 	check(request(joao, "/convidar", group), 404)
 	for _, c := range []*http.Cookie{ana, joao} {
@@ -174,6 +187,7 @@ func TestFamilias(t *testing.T) {
 	if err := db.QueryRow("SELECT id FROM app.caes WHERE familia_id=$1 AND autor=(SELECT id FROM app.usuarios WHERE nome='Ana' AND email=$2)", g.ID, "ana"+suffix+"@example.org").Scan(&id); err != nil {
 		t.Fatal(err)
 	}
+	results := make(chan int, 2)
 	weight := fields{"cao": id, "data": today, "peso": "8,125", "chave": weightKey}
 	check(request(bia, "/pesagens", weight), 404)
 	for range 2 {

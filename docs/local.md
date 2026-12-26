@@ -74,7 +74,7 @@ A migração 002 cria contas, sessões, famílias, membros e convites na subida.
 
 1. Cadastre Ana com um e-mail fictício e senha de 8 a 50 caracteres. O cadastro já inicia a sessão. Recarregue a página e confirme que a sessão continua ativa. Em **Nova família**, informe apenas Casa Verde. O servidor define o fuso inicial `America/Sao_Paulo`. Só o administrador ativo pode criar convites.
 2. Clique em **Criar convite**. Copie o link inteiro e abra no segundo perfil. Em uso real, compartilhe por canal privado. Qualquer pessoa com o link e uma conta elegível pode entrar. O link expira em 24 horas.
-3. Na mesma aba, cadastre João. Confira o nome Casa Verde na prévia. Recarregue e verifique que a entrada na família ainda depende de **Aceitar convite**. Aceite. Na aba de Ana, use **Voltar às famílias**. Ambos devem ver os dois nomes.
+3. Na mesma aba, cadastre João. Confira o nome Casa Verde na prévia. Recarregue e verifique que a entrada na família ainda depende da sua confirmação. Escolha **Aceitar convite**. Na aba de Ana, use **Voltar às famílias**. Ambos devem ver os dois nomes.
 4. Em outro perfil, crie Bia e Casa Azul. Confira que Casa Verde não aparece e que o link usado falha. O teste TestFamilias também força a expiração no banco descartável e simula dois aceites simultâneos.
 
 O servidor cria conta e sessão na mesma operação. Se o cadastro falhar, nenhum cookie novo é enviado. Se perder a resposta, tente entrar antes de repetir o cadastro. A sessão dura 30 dias. **Sair** revoga apenas a sessão atual. Cadastro e entrada compartilham um limite de 12 tentativas por minuto por IP no processo. Um proxy pode concentrar clientes no mesmo limite. Não há verificação de titularidade de e-mail.
@@ -110,7 +110,7 @@ unset nova_senha
 
 ### Teste no navegador
 
-Com Node.js 24, Google Chrome e a aplicação em um ambiente descartável, execute na raiz do projeto. O [teste de acesso](../tests/e2e/acesso.cjs) alterna os formulários e confere foco, rede e e-mail duplicado. O [teste de família](../tests/e2e/familia.cjs) cria três contas fictícias em perfis separados e mantém os registros no banco escolhido. Para outra porta, ajuste BASE_URL.
+Com Node.js 24, Google Chrome e a aplicação em um ambiente descartável, execute na raiz do projeto. O [teste de acesso](../tests/e2e/acesso.cjs) alterna os formulários e confere foco, rede e e-mail duplicado. O [teste de família](../tests/e2e/familia.cjs) cria três contas fictícias em perfis separados e mantém os registros no banco escolhido. Para outra porta, ajuste BASE_URL. Ao executar toda a sequência, respeite o limite de 12 tentativas de cadastro ou entrada por minuto. A pausa abaixo separa os dois grupos de testes.
 
 ```sh
 deps=$(mktemp -d)
@@ -118,6 +118,8 @@ npm install --prefix "$deps" --ignore-scripts playwright-core@1.66.0
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/acesso.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/configuracoes.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/fuso.cjs
+NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/caes.cjs
+sleep 61
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/familia.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/instalacao.cjs
 ```
@@ -141,7 +143,15 @@ O navegador orienta sobre campos obrigatórios, formato de e-mail, datas e taman
 
 Ao subir a nova imagem, a migração 003 cria os perfis e pesagens. O Compose monta o volume privado `fotos` em `/fotos`. Preserve esse volume junto com `dados` ao copiar ou restaurar a instalação. Pause as escritas durante a cópia e restaure os dois volumes do mesmo instante antes de iniciar a aplicação. O comando `docker compose down -v` apaga ambos.
 
-Entre em uma família e abra **Cadastrar cão**. Só o nome é obrigatório. Fotos JPEG ou PNG de até 5 MiB e 16 megapixels são convertidas para JPEG sem metadados. Em **Ver perfil**, confira as informações compartilhadas. Em **Registrar peso**, informe kg com até três casas decimais e uma data entre o nascimento, se conhecido, e hoje no fuso da família. O cartão mostra a medição de data mais recente. Na mesma data prevalece a última inserção. No segundo aparelho, toque em **DiÁUrio** para consultar Hoje novamente.
+### Cadastrar um cão
+
+- **Primeiro acesso.** Em Hoje, toque em **Cadastrar cão**. Você pode criar uma família só para você. Informe o nome da família e escolha **Criar família e cadastrar cão**.
+- **Por convite.** Abra o link, confira o nome da família e escolha **Aceitar e cadastrar cão**. Para entrar sem abrir o cadastro, use **Aceitar convite**.
+- **Quem já participa.** Toque em **Cadastrar cão** antes da agenda. Qualquer membro ativo pode cadastrar. Se participar de mais de uma família, use o nome no topo de Hoje para ir diretamente ao grupo desejado.
+
+Confira a família no título da janela. A [API](../api/openapi.yaml) devolve o identificador em `familia` com `ok: true` ao criar o grupo ou aceitar o convite. O aplicativo usa esse identificador para abrir o cadastro na família escolhida. Fechar a janela descarta os campos preenchidos.
+
+Só o nome do cão é obrigatório. Fotos JPEG ou PNG de até 5 MiB e 16 megapixels são convertidas para JPEG sem metadados. Em **Ver perfil**, confira as informações compartilhadas. Em **Registrar peso**, informe kg com até três casas decimais e uma data entre o nascimento, se conhecido, e hoje no fuso da família. O cartão mostra a medição de data mais recente. Na mesma data prevalece a última inserção. No segundo aparelho, toque em **DiÁUrio** para consultar Hoje novamente.
 
 O teste no navegador acima também cadastra três cães com imagens sintéticas, registra pesagens e verifica os cartões nos temas claro e escuro. Simula a perda da resposta após salvar uma pesagem e uma falha na consulta de Hoje. Confere o reenvio, a saída e a permanência no mesmo documento nos três contextos. A preferência acompanha o sistema.
 

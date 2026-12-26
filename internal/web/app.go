@@ -294,7 +294,8 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 		if zone, sent := p["fuso"]; sent && zone != familia.InitialZone {
 			return nil, validacao.New("fuso", "fuso_invalido", "Use America/Sao_Paulo para criar a família. O fuso pode ser alterado após o cadastro.")
 		}
-		return nil, s.Create(ctx, user, p["nome"])
+		group, err := s.Create(ctx, user, p["nome"])
+		return map[string]any{"ok": true, "familia": group}, err
 	case "/familias/fuso":
 		var change familia.ZoneChange
 		if err := readObject(w, r, 8192, &change); err != nil {
@@ -308,7 +309,8 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 		name, err := s.Preview(ctx, user, p["convite"])
 		return map[string]string{"nome": name}, err
 	case "/aceitar":
-		return nil, s.Accept(ctx, user, p["convite"])
+		group, err := s.Accept(ctx, user, p["convite"])
+		return map[string]any{"ok": true, "familia": group}, err
 	}
 	return nil, familia.Unavailable
 }

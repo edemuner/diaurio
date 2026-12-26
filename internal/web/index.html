@@ -74,7 +74,7 @@ fieldset .check{margin:.2rem 0}
 dialog{border:none;border-radius:1rem;box-sizing:border-box;width:min(30rem,95%);max-height:92dvh;color:var(--ink);background:var(--paper)}
 dialog::backdrop{background:#071e1bc2}
 dialog header{gap:.4rem;margin-bottom:.8rem}
-dialog header button{font-size:.9rem}
+dialog header button{font-size:.9rem;flex:none}
 .entries{list-style:none;padding:0}
 .entries span{display:block;white-space:pre-wrap;margin-top:.3rem}
 .choice label{margin:0}
@@ -96,9 +96,9 @@ button:disabled{opacity:.65;cursor:wait}
 html{scroll-padding-block:3.5rem 5rem}
 nav{display:flex;flex-wrap:wrap;background:var(--paper);border-top:1px solid #79928c;padding:.35rem 0 calc(.35rem + env(safe-area-inset-bottom))}
 nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:.84rem}
-.shortcuts{margin-top:.45rem;padding:.4rem .6rem;min-height:44px;font-size:.88rem}
+.dog-access button{padding:.4rem .6rem;min-height:44px;font-size:.88rem}
 @media(max-width:360px){
-  body>header h1{font-size:1.1rem}
+  body>header h1,dialog header h2{font-size:1.1rem}
   body>header button{padding-inline:.35rem}
   .counts{grid-template-columns:1fr}
   .counts span{display:flex;justify-content:space-between}
@@ -168,6 +168,13 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 </form>
 </fieldset>
 </template>
+<template id="firstDog">
+<section>
+<h2>Seu primeiro cão</h2>
+<p>Você ainda não participa de uma família. Crie a sua, mesmo que só você cuide do cão, ou entre por convite.</p>
+<button type="button">Cadastrar cão</button>
+</section>
+</template>
 <template id="family">
 <section><h2>Nova família</h2>
 <form method="post" action="/familias">
@@ -177,7 +184,10 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 <template id="group">
 <div class="group">
 <section><h2>Hoje · <span></span></h2>
+<div class="actions dog-access">
+<button type="button" class="add-dog">Cadastrar cão</button>
 <button class="secondary shortcuts">Atalhos da família ↓</button>
+</div>
 <div class="agenda"><header><h3>Agenda</h3><button type="button" class="secondary">Nova tarefa</button></header><p></p></div>
 <button type="button" class="batch secondary">Registrar para vários</button>
 <div class="dogs"></div>
@@ -185,7 +195,18 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 <h3></h3><strong></strong>
 <div class="actions"><button class="add">Nova despesa</button><button class="list secondary">Ver gastos</button></div>
 </div>
-<details><summary>Cadastrar cão</summary>
+</section>
+<section><h2 class="name"></h2><small></small><p>Responsáveis</p>
+<ul></ul>
+<form method="post" action="/convidar"><input type="hidden" name="familia"><button>Criar convite</button></form>
+<div class="export"><h3>Exportar dados da família</h3>
+<p>O ZIP contém o histórico, dados de saúde, gastos e fotos desta família em JSON, CSV e JPEG. Guarde o arquivo em local privado.</p>
+<button type="button" class="secondary">Baixar ZIP</button>
+<p role="status"></p></div></section>
+<nav></nav>
+</div>
+</template>
+<template id="newDog">
 <form action="/caes" method="post" enctype="multipart/form-data">
 <input type="hidden" name="familia"><input type="hidden" name="chave">
 <label>Nome do cão<input name="nome" required maxlength="50"></label>
@@ -198,16 +219,7 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 <label>Condições<input name="condicoes"></label>
 <label>Restrições alimentares<input name="restricoes"></label>
 <label>Notas<textarea name="notas"></textarea></label>
-<button>Salvar cão</button></form></details></section>
-<section><h2 class="name"></h2><small></small><p>Responsáveis</p>
-<ul></ul>
-<form method="post" action="/convidar"><input type="hidden" name="familia"><button>Criar convite</button></form>
-<div class="export"><h3>Exportar dados da família</h3>
-<p>O ZIP contém o histórico, dados de saúde, gastos e fotos desta família em JSON, CSV e JPEG. Guarde o arquivo em local privado.</p>
-<button type="button" class="secondary">Baixar ZIP</button>
-<p role="status"></p></div></section>
-<nav></nav>
-</div>
+<button>Salvar cão</button></form>
 </template>
 <template id="dog">
 <article>
@@ -326,7 +338,11 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 </template>
 <template id="preview">
 <section><h2></h2>
-<form method="post" action="/aceitar"><input type="hidden" name="convite"><button>Aceitar convite</button></form></section>
+<form method="post" action="/aceitar" class="actions">
+<input type="hidden" name="convite">
+<button>Aceitar convite</button>
+<button class="secondary" data-register-dog>Aceitar e cadastrar cão</button>
+</form></section>
 <a href="/" data-home>Voltar às famílias</a>
 </template>
 <script type="module" src="/app.js"></script>

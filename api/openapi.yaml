@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.12.0
+  version: 0.13.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
@@ -270,7 +270,7 @@ paths:
                 nome: {type: string}
                 fuso: {type: string, deprecated: true, enum: [America/Sao_Paulo]}
       responses:
-        '200': {$ref: '#/components/responses/Sucesso'}
+        '200': {$ref: '#/components/responses/Familia'}
         '400': {$ref: '#/components/responses/Dados'}
         '401': {$ref: '#/components/responses/Autenticacao'}
         '403': {$ref: '#/components/responses/Origem'}
@@ -374,7 +374,7 @@ paths:
       security: [{sessao: []}]
       requestBody: {$ref: '#/components/requestBodies/Convite'}
       responses:
-        '200': {$ref: '#/components/responses/Sucesso'}
+        '200': {$ref: '#/components/responses/Familia'}
         '400': {$ref: '#/components/responses/Dados'}
         '401': {$ref: '#/components/responses/Autenticacao'}
         '403': {$ref: '#/components/responses/Origem'}
@@ -890,6 +890,17 @@ components:
             required: [ok]
             properties:
               ok: {type: boolean, enum: [true]}
+    Familia:
+      description: Identificador da família criada ou acessível após o aceite do convite
+      headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, familia]
+            properties:
+              ok: {type: boolean, enum: [true]}
+              familia: {type: string, format: uuid}
     Sucesso:
       description: Operação concluída
       headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}

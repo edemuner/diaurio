@@ -91,6 +91,12 @@ Ao trocar de São Paulo para Manaus, uma tarefa diária das 08h de São Paulo ap
 
 **Alternativa avaliada.** Reprogramar as pendências futuras de horário fixo manteria as 08h no relógio de Manaus, deslocando o instante em uma hora. Seria preciso conciliar as ocorrências já geradas com as próximas, preservar intervalos e reservas e revisar adiamentos e avisos já enfileirados. Conservar o fuso de cada tarefa evita deslocar tratamentos em curso. Em contrapartida, a hora e até a data exibidas podem mudar. Por exemplo, a última dose prevista para 00h30 de 01/01 em São Paulo aparece às 23h30 de 31/12 em Manaus.
 
+## Detalhes de implementação de B5
+
+Em 26/12/2026, conforme D35 e D41, o cadastro passou a abrir em uma janela com a família identificada. Manter o formulário depois dos gastos exigia percorrer a agenda e os cartões. Agora o acesso fica antes da agenda. A pessoa também pode pedir o cadastro ao criar a primeira família ou aceitar um convite. Mantemos os dois caminhos de entrada sem cadastro de cão, pois a família pode já ter perfis.
+
+A resposta de sucesso de `POST /familias` e `POST /aceitar` mantém `ok` e inclui o identificador da família. Inferir o destino pelo nome ou pela ordem poderia abrir o grupo errado em caso de nomes iguais ou de outra alteração simultânea. A PWA confere o identificador em Hoje antes de abrir a janela. A ação escolhida vale apenas para aquela entrada.
+
 ## Detalhes de implementação de B4
 
 Em 26/12/2026, conforme D41, a PWA passou a enviar o fuso exibido ao agendar tarefas, tratamentos ou adiar avisos. Consultar o fuso apenas ao abrir a janela ou antes de enviar ainda permitiria uma troca concorrente antes da gravação. A [agenda](../internal/agenda/tarefas.go) compara o campo opcional `fuso_anterior` sob o bloqueio da família. Em caso de divergência, a API devolve 409 e a pessoa pode conferir o preenchimento. Mantemos o reenvio de operações já gravadas e a compatibilidade com clientes que omitem o campo. D39 permanece em vigor.

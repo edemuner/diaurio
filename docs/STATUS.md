@@ -6,9 +6,18 @@ Atualizado em 26/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1 e B3 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 está em andamento.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1 e B3 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. Ambas passaram nos testes locais. O próximo passo proposto é **C1 (U01)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
+
+## B5 • Cadastro de cães
+
+Em 26/12/2026, conforme [D41](decisoes.md), o agente de B5 partiu de `8d724c1` e trabalhou cerca de seis minutos em paralelo com B4. Integramos a mudança sobre `9772012`. Sem migração de banco. Veja o [guia local](local.md#cadastrar-um-cão).
+
+- **Cadastrar cão** aparece no primeiro acesso e antes da agenda de cada família. Quem participa de várias famílias pode ir diretamente a uma delas pelo topo. O formulário identifica a família, inclusive ao escolher **Criar família e cadastrar cão** ou **Aceitar e cadastrar cão**. A [API](../api/openapi.yaml) devolve o identificador ao criar a família ou aceitar o convite.
+- No [Chrome](../tests/e2e/caes.cjs), conferimos dois responsáveis, membro sem administração, convite em outra aba, zero, um e três cães, seis pendências, duas famílias, teclado e foco. A 320 × 680, corrigimos a quebra do botão Fechar e conferimos os dois temas. O axe-core não apontou violações nas regras verificadas. Ao fechar o cadastro, ainda se perde o rascunho. Essa proteção está prevista em C1 e C2.
+- Na versão integrada, passaram os testes de [acesso](../tests/e2e/acesso.cjs), [Configurações](../tests/e2e/configuracoes.cjs), [fuso](../tests/e2e/fuso.cjs), [cães](../tests/e2e/caes.cjs), [família](../tests/e2e/familia.cjs) e [instalação](../tests/e2e/instalacao.cjs). Conferimos o cache da versão 13, fotos, pesagens, autoria, data local, reenvio, isolamento, agenda, gastos, reconexão e exportação.
+- Passaram `sh deploy/check.sh` com PostgreSQL 17, detector de corridas, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, sintaxe JavaScript, OpenAPI 0.13.0, links e `git diff --check`. No Docker Desktop, atualizamos apenas a aplicação. Conferimos o mesmo binário do ensaio, saúde 200, HTML, JavaScript e service worker. O contêiner do banco foi preservado.
 
 ## B4 • Fuso em Configurações
 
@@ -68,7 +77,7 @@ Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir d
 
 ## Próximos itens de desenvolvimento
 
-**B5 (D35)** encerra o bloco B do [roteiro](execucao.md) com acesso ao cadastro de cães, inclusive para quem ainda não participa de uma família.
+**C1 (U01)** abre o bloco C do [roteiro](execucao.md). Como o cadastro agora abre em uma janela, para registrar um passeio na mesma aba é preciso fechá-la. Verificar a preservação do rascunho também ao receber atualizações remotas e o descarte seguro ao perder a sessão. C2 cobre a confirmação ao fechar janelas com alterações.
 
 ### Tickets de usabilidade
 
