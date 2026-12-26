@@ -6,7 +6,7 @@ Atualizado em 26/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4 e B5 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. O próximo passo proposto é **C2 (U01)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5 e C1 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. O próximo passo proposto é **C2 (U01)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
@@ -19,6 +19,7 @@ Em 26/12/2026, partimos de `b02e5b7` conforme [D42](decisoes.md). Cerca de seis 
 - Conferimos a perda da sessão e a troca direta de conta na mesma família. Em ensaio adicional, simulamos a remoção do vínculo em Hoje e só o rascunho daquela família desapareceu. A 320 × 680, conferimos a janela nos temas claro e escuro. O axe-core não apontou violações nas regras verificadas.
 - Passaram os testes de [acesso](../tests/e2e/acesso.cjs), [Configurações](../tests/e2e/configuracoes.cjs), [fuso](../tests/e2e/fuso.cjs), [família](../tests/e2e/familia.cjs) e [instalação](../tests/e2e/instalacao.cjs). Conferimos autoria, data local, concorrência, isolamento, reconexão e atualização do cache da versão 13 para a 14.
 - Passaram `sh deploy/check.sh` com PostgreSQL 17, detector de corridas, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, sintaxe JavaScript, links locais e `git diff --check`. No Docker Desktop, atualizamos apenas a aplicação e conferimos o binário, a saúde e os arquivos servidos. O contêiner do banco foi preservado.
+- A [execução 51968675264](https://github.com/edemuner/diaurio/actions/runs/51968675264) do GitHub Actions passou no commit `547926c` com `sh deploy/check.sh`. Os testes de navegador foram locais.
 
 ## B5 • Cadastro de cães
 
