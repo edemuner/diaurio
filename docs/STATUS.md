@@ -1,14 +1,22 @@
 # Estado do DiÁUrio
 
-Atualizado em 20/12/2026.
+Atualizado em 25/12/2026.
 
 **Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2 e 3 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A foi implementado e verificado localmente e no GitHub Actions. B1 foi verificada localmente e no GitHub Actions. O próximo passo é **B2 (D34)**. Antes de implementar D34, definir o fuso inicial, as permissões e o efeito sobre as séries. Se for preciso reprogramá-las, acrescentar duas sessões de 2–4 horas cada.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e B1 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso. O próximo passo é implementar a regra no servidor e na API em **B3 (D34 e D39)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
+
+## B2 • Política de fuso da família
+
+Em 25/12/2026, a partir de `b40a174`, o solicitante aprovou [D39](decisoes.md#política-de-fuso-da-família). Novas famílias começarão em `America/Sao_Paulo`. Todos os membros ativos poderão consultar o fuso e só administradores ativos poderão alterá-lo. A troca afetará a exibição e os novos agendamentos. As séries existentes manterão o fuso original, dispensando B3a e B3b. Cerca de três minutos de análise, ensaio local e documentação. Sem alteração no aplicativo, na API ou no banco do projeto.
+
+- Passou `go test -race -count=1 ./...` com PostgreSQL 17 descartável. Em seguida, em uma cópia temporária dos [testes de integração](../migrations/familia_test.go), simulamos a troca alterando apenas `familias.fuso` da Casa Verde no banco de teste. Usamos dois responsáveis, três cães e outra família isolada.
+- Na resposta de [GET /hoje](../internal/web/home.go) das duas contas, apareceu a tarefa diária das 08h de São Paulo às 07h em Manaus e o aviso às 06h45. Uma nova tarefa das 08h em Manaus teve aviso às 07h45. A [reposição concorrente](../internal/agenda/tarefas.go) manteve a série original e os intervalos de 12 horas. Um aviso adiado manteve o instante. Uma dose assumida manteve a reserva e a versão. O reenvio simulado de um lembrete preservou o identificador.
+- Passaram os links locais e `git diff --check`. O ensaio verificou o comportamento atual da agenda. A autorização da troca, a atualização automática dos outros aparelhos e a interface ainda dependem de B3 e B4.
 
 ## B1 • Configurações
 
@@ -42,8 +50,8 @@ Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir d
 
 O bloco B do [roteiro](execucao.md) cobre a navegação e o primeiro uso conforme [D33 a D35](decisoes.md).
 
-1. **B2 (D34). Definir a política de fuso.** Escolher o fuso inicial e quem pode alterá-lo. Comparar manter o fuso das séries atuais com reprogramar as pendências futuras, incluindo intervalos, doses assumidas, adiamentos e avisos.
-2. **B3 e B4 (D34). Mover o fuso horário para Configurações.** Após a decisão, implementar a regra, retirar o campo de Nova família e identificar a família a que o ajuste se aplica.
+1. **B3 (D34 e D39). Aplicar a política de fuso na API.** Aceitar a criação só com o nome, validar o fuso IANA e a permissão para alterar, atualizar a revisão da família e testar concorrência, reenvio, isolamento e virada da data.
+2. **B4 (D34 e D39). Mover o fuso horário para Configurações.** Retirar o campo de Nova família, identificar a família e explicar o efeito da troca. Conferir os horários e o mês de gastos nas duas contas.
 3. **B5 (D35). Facilitar o cadastro de cães.** Mostrar o caminho mesmo para quem ainda não participa de uma família.
 
 ### Tickets de usabilidade

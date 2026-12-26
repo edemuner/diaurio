@@ -58,7 +58,7 @@ D32. Em 18/12/2026, o solicitante definiu o intervalo de 8 a 50 caracteres, incl
 
 D33. Em 18/12/2026, o solicitante pediu uma página de Configurações com botão de acesso. A seção de instalação e avisos no topo de Hoje confundiu o uso. Separar a instalação do aplicativo das notificações e explicar a finalidade de cada opção.
 
-D34. Em 18/12/2026, o solicitante pediu que o fuso horário saia do formulário Nova família e passe para Configurações. O fuso é compartilhado pela família e afeta a agenda. A regra para alterar horários já agendados permanece em aberto.
+D34. Em 18/12/2026, o solicitante pediu que o fuso horário saia do formulário Nova família e passe para Configurações. O fuso é compartilhado pela família e afeta a agenda. A regra para horários já agendados ficou em aberto até D39.
 
 D35. Em 18/12/2026, o solicitante pediu uma tarefa para tornar o cadastro de cão fácil de encontrar, inclusive no primeiro acesso. Hoje é preciso ser membro ativo de uma família, que pode ter um único responsável. O pedido não definiu uma mudança no vínculo entre cães e famílias.
 
@@ -66,7 +66,26 @@ D36. Em 18/12/2026, o solicitante pediu que todas as observações da [revisão 
 
 D37. Em 18/12/2026, o solicitante autorizou a execução do bloco A do [roteiro](execucao.md) com agentes e paralelismo a critério da coordenação. O escopo cobre A1 a A6 (D28 a D32), sem ressalvas adicionais. As decisões em aberto dos demais blocos continuam pendentes.
 
-D38. Em 20/12/2026, o solicitante pediu a implementação do próximo passo de melhorias e permitiu o uso de agentes em paralelo. A sessão B1 do [roteiro](execucao.md) executa D33, com acesso a Configurações em Hoje, retorno e opções distintas para instalação e notificações. A política de fuso de D34 continua em aberto para B2.
+D38. Em 20/12/2026, o solicitante pediu a implementação do próximo passo de melhorias e permitiu o uso de agentes em paralelo. A sessão B1 do [roteiro](execucao.md) executa D33, com acesso a Configurações em Hoje, retorno e opções distintas para instalação e notificações. A política de fuso de D34 ficou para B2 (D39).
+
+D39. Em 25/12/2026, o solicitante aprovou a [política de fuso da família](#política-de-fuso-da-família) em B2. A decisão completa D34 e substitui a sugestão de fuso no cadastro por um valor inicial definido pelo servidor. A implementação segue em B3 e B4 do [roteiro](execucao.md).
+
+## Política de fuso da família
+
+**Aprovada em B2 (D39).** A família começa em `America/Sao_Paulo`. Todos os membros ativos podem consultar o fuso. Só administradores ativos da própria família podem alterá-lo. O valor inicial independe do aparelho de quem cria a família. A restrição de edição segue o modelo dos convites, pois uma alteração pode mudar o dia e os horários exibidos para todos os responsáveis.
+
+Ao trocar de São Paulo para Manaus, uma tarefa diária das 08h de São Paulo aparece às 07h em Manaus. Um aviso com 15 minutos de antecedência aparece às 06h45. Uma nova tarefa marcada para as 08h usa o horário de Manaus. A outra família do mesmo responsável mantém seu próprio fuso.
+
+| Item | Efeito da troca |
+|---|---|
+| Hoje e histórico | Exibir os instantes no novo fuso. O dia local e o mês de gastos podem mudar. Preservar autoria, instantes registrados e datas civis de nascimento, pesagem e despesa. |
+| Novas tarefas e tratamentos | Interpretar os horários no novo fuso da família e gravá-lo na tarefa. |
+| Tarefas e tratamentos existentes | Preservar o instante das tarefas únicas. Gerar as repetições diárias e semanais no fuso original, inclusive após reinício e mudanças de horário de verão. O último dia continua inclusivo nesse fuso. |
+| Intervalos | Manter as horas decorridas a partir do início original, mesmo quando a hora exibida mudar. |
+| Doses e conclusões | Manter a mesma ocorrência, versão, reserva e autoria. Uma troca de fuso não libera uma dose assumida nem registra um cuidado. |
+| Avisos | Preservar antecedência, instantes já adiados e fila de envio, sem repetir avisos. Interpretar um novo adiamento no fuso atual da família. |
+
+**Alternativa avaliada.** Reprogramar as pendências futuras de horário fixo manteria as 08h no relógio de Manaus, deslocando o instante em uma hora. Seria preciso conciliar as ocorrências já geradas com as próximas, preservar intervalos e reservas e revisar adiamentos e avisos já enfileirados. Conservar o fuso de cada tarefa evita deslocar tratamentos em curso. Em contrapartida, a hora e até a data exibidas podem mudar. Por exemplo, a última dose prevista para 00h30 de 01/01 em São Paulo aparece às 23h30 de 31/12 em Manaus.
 
 ## Detalhes de implementação da etapa 9
 

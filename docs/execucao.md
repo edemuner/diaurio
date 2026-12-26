@@ -1,6 +1,6 @@
 # Execução das pendências do DiÁUrio
 
-Proposta de 18/12/2026 sobre o código de `23275cc` e a fila de 18/12. O bloco A foi autorizado em [D37](decisoes.md) e implementado em 18 e 19/12. A sessão B1 foi executada em 20/12 conforme [D38](decisoes.md). A próxima unidade é **B2 (D34)**. O [estado](STATUS.md) indica o que já foi entregue. Valem as aprovações do [registro de decisões](decisoes.md), os critérios do [plano](plano.md) e os [15 tickets](usabilidade.md). D36 colocou os tickets na fila. Este roteiro não aprova implementação, decisões em aberto nem uso de dados reais.
+Proposta de 18/12/2026 sobre o código de `23275cc` e a fila de 18/12. O bloco A foi autorizado em [D37](decisoes.md) e implementado em 18 e 19/12. A sessão B1 foi executada em 20/12 conforme [D38](decisoes.md). Em 25/12, B2 definiu a [política de fuso (D39)](decisoes.md#política-de-fuso-da-família). A próxima unidade é **B3 (D34 e D39)**. O [estado](STATUS.md) indica o que já foi entregue. Valem as aprovações do [registro de decisões](decisoes.md), os critérios do [plano](plano.md) e os [15 tickets](usabilidade.md). D36 colocou os tickets na fila. Este roteiro não aprova implementação, decisões em aberto nem uso de dados reais.
 
 ## Esforço e ordem
 
@@ -17,7 +17,7 @@ Proposta de 18/12/2026 sobre o código de `23275cc` e a fila de 18/12. O bloco A
 | P | Piloto, pendências das etapas 7 e 9 | 5 | 8–14 |
 | **Total** | **Cenário base** | **45** | **70–125** |
 
-A estimativa inicial de A e B era de **11 sessões e 17–30 h**. Após A e B1, restam quatro sessões de B para esse marco. Se D34 exigir reprogramar séries existentes, o total geral passa a **47 sessões e 74–133 h**. As maiores incertezas estão em B2 (fuso), C3 (encerramento de séries) e R1 (correções). Preparar a decisão de fuso em B2.
+A estimativa inicial de A e B era de **11 sessões e 17–30 h**. Após A, B1 e B2, restam três sessões de B para esse marco (6–10 h). D39 mantém o cenário base. As maiores incertezas restantes estão em C3 (encerramento de séries) e R1 (correções).
 
 As faixas são estimativas iniciais por complexidade, sem medições de sessões anteriores. Elas indicam horas de trabalho ativo de um agente por sessão, incluindo leitura, alteração, testes, revisão, documentação e publicação. Em V e P contam as horas de condução e registro da atividade, sem multiplicar pelo número de participantes. Excluem espera por decisões, infraestrutura, CI, disponibilidade das pessoas e correção de defeitos novos. O ensaio P5 ocupa um dia de calendário. Recalibrar com horas e contexto observados em A1 a A3 e na primeira alteração de banco.
 
@@ -51,11 +51,11 @@ Seguir as linhas em ordem dentro de cada bloco. Começar por A e B, depois C e R
 |---|---|---|---|---|
 | B1 | D33 | 2–3 | — | Em `web/index.html` e `web/app.js`, abrir Configurações a partir de Hoje, mesmo sem família, e voltar. Separar instalação e notificações. Testar permissão e serviço ausente. Deixar o estado reutilizável por C9. |
 | B2 | D34 | 1–2 | — | Preparar decisão sobre fuso inicial, autorização e séries existentes. Comparar conservar o fuso gravado em cada tarefa com recalcular pendências futuras. Incluir intervalos, doses assumidas, adiamentos e avisos. Registrar a escolha quando aprovada. |
-| B3 | D34 | 2–4 | Decisão de B2 | Em `familia/grupos.go` e HTTP, aceitar criação só com nome e alteração autorizada. Validar fuso IANA, isolamento, concorrência e virada da data em duas famílias. Testar a política aprovada antes de habilitar a alteração. |
-| B4 | D34 | 2–3 | B1, B3 | Retirar fuso de Nova família. Exibir família e fuso em Configurações, permitir ajuste conforme permissão e conferir Hoje, mês das despesas e agenda nas duas contas. |
+| B3 | D34 | 2–4 | Decisão de B2 | Em `familia/grupos.go` e HTTP, criar só com o nome usando `America/Sao_Paulo` e restringir a alteração a administradores ativos. Validar fuso IANA, isolamento, concorrência, reenvio e virada da data em duas famílias. Conferir a revisão usada pelo SSE e a preservação das séries conforme D39. |
+| B4 | D34 | 2–3 | B1, B3 | Retirar fuso de Nova família. Exibir família e fuso em Configurações, permitir ajuste conforme D39 e conferir Hoje, mês das despesas e agenda nas duas contas. Testar um formulário de agendamento aberto durante a troca e uma série com data final no fuso anterior. |
 | B5 | D35 | 2–3 | A5 | Destacar Cadastrar cão em `family` e no primeiro acesso. Retomar após criação ou convite, identificando a família. Testar membro comum, zero, um e três cães, agenda cheia e duas famílias. |
 
-**Incerteza de B3.** A estimativa base supõe manter o fuso das tarefas existentes. Se a decisão exigir reprogramação, encaixar antes de B3 duas sessões adicionais, **B3a** para recalcular ocorrências futuras em `agenda/tarefas.go` (2–4 h) e **B3b** para conciliar reservas, adiamentos e fila de avisos (2–4 h). Verificar reinício sem duplicar horários e preservação do histórico. Acrescentar 4–8 h só nesse cenário.
+**Resultado de B2.** A [decisão D39](decisoes.md#política-de-fuso-da-família) preserva o fuso das tarefas existentes. Foram dispensadas as sessões opcionais B3a e B3b (4–8 h) para recalcular ocorrências e conciliar reservas, adiamentos e fila de avisos.
 
 ## C • Rascunhos, agenda e medicamentos
 
