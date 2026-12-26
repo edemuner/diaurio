@@ -1,12 +1,12 @@
 # Estado do DiÁUrio
 
-Atualizado em 25/12/2026.
+Atualizado em 26/12/2026.
 
 **Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2 e 3 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e B1 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. O próximo passo é mover o ajuste para Configurações em **B4 (D34 e D39)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1 e B3 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. O próximo passo é mover o ajuste para Configurações em **B4 (D34 e D39)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
@@ -19,6 +19,7 @@ Em 25/12/2026, a partir de `0217917`, implementamos [D40](decisoes.md) em cerca 
 - Os [testes de integração](../migrations/fuso_test.go) cobriram duas contas, três cães, uma família isolada, administrador inativo, virada de data entre Kiritimati e Pago Pago, reenvio simultâneo e tardio, conflito de edições e revisão única. A troca para Manaus preservou a série das 08h de São Paulo, a última data, a dose assumida e o aviso adiado. O [teste da fila](../migrations/avisos_test.go) preservou o identificador do lembrete após a troca.
 - Passaram `sh deploy/check.sh` com PostgreSQL 17, detector de corridas, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, sintaxe JavaScript e validação do OpenAPI 0.11.0. No [Chrome](../tests/e2e/familia.cjs), a segunda conta exibiu Manaus e depois São Paulo sem recarregar a página. Passaram também agenda, doses, gastos, reconexão e exportação.
 - Conferimos os links locais e `git diff --check`. No Docker Desktop, atualizamos só o contêiner da aplicação, com o mesmo binário dos testes. A saúde retornou 200 e a nova rota recusou o acesso sem sessão com 401. O contêiner do banco foi preservado.
+- Em 26/12/2026, a [execução 51887348241](https://github.com/edemuner/diaurio/actions/runs/51887348241) do GitHub Actions passou no commit `5092885` com `sh deploy/check.sh`. A primeira tentativa parou antes dos testes porque o Docker Hub retornou 502 para a imagem do Go. A segunda passou com o mesmo código. O teste de navegador foi local.
 
 ## B2 • Política de fuso da família
 
