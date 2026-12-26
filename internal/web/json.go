@@ -98,6 +98,8 @@ func denyOrigin(w http.ResponseWriter, r *http.Request) {
 // A orientação depende da operação, sem distinguir recurso inexistente de acesso negado.
 func unavailableMessage(pattern string) string {
 	switch pattern {
+	case "POST /familias/fuso":
+		return "Só um administrador ativo da família pode alterar o fuso horário. Confira a conta e a família selecionadas."
 	case "POST /convidar":
 		return "Só um administrador ativo da família pode criar convites. Confira a conta e a família selecionadas."
 	case "POST /conferir", "POST /aceitar":
@@ -126,6 +128,8 @@ func unavailableMessage(pattern string) string {
 func reusedKeyMessage(path string) string {
 	const used = "Este formulário já foi usado. "
 	switch path {
+	case "/familias/fuso":
+		return used + "Confira o fuso atual da família em Hoje antes de tentar novamente."
 	case "/caes":
 		return used + "Confira os cães da família em Hoje antes de cadastrar novamente."
 	case "/pesagens":
@@ -179,13 +183,15 @@ func (a *application) failure(w http.ResponseWriter, r *http.Request, err error)
 	case err == familia.Unavailable:
 		status, p.Code = 404, "indisponivel"
 		p.Message = unavailableMessage(r.Pattern)
+	case err == familia.ZoneChanged:
+		status, p.Code, p.Message = 409, "fuso_alterado", err.Error()
 	case errors.As(err, &conflict):
 		status, p.Code, p.Current = 409, "ocorrencia_alterada", &conflict.Current
 		p.Message = conflict.Error()
 	case errors.As(err, &repeat):
 		status, p.Code, p.Recent = 409, "refeicao_recente", repeat.Recent
 		p.Message = repeat.Error()
-	case err == caes.Conflict || err == rotina.Conflict:
+	case err == caes.Conflict || err == familia.Conflict:
 		status, p.Code = 409, "chave_reutilizada"
 		p.Message = reusedKeyMessage(r.URL.Path)
 	case err == tooManyAttempts || err == familia.Busy:

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/edemuner/diaurio/internal/familia"
-	"github.com/edemuner/diaurio/internal/rotina"
 	"github.com/edemuner/diaurio/internal/validacao"
 )
 
@@ -80,11 +79,11 @@ func split(total int64, count int) []int64 {
 	return amounts
 }
 
-func (s Service) Register(ctx context.Context, user string, r Request) (rotina.Result, error) {
+func (s Service) Register(ctx context.Context, user string, r Request) (familia.Result, error) {
 	// A mesma ordem define tanto a chave de comparação do pedido quanto os centavos extras.
 	r.Dogs = slices.Clone(r.Dogs)
 	slices.Sort(r.Dogs)
-	return (rotina.Service{DB: s.DB}).Execute(ctx, user, r.Group, r.Key, r, func(tx *sql.Tx, zone, op string) error {
+	return (familia.Service{DB: s.DB}).Execute(ctx, user, r.Group, r.Key, r, func(tx *sql.Tx, zone, op string) error {
 		loc, err := time.LoadLocation(zone)
 		if err != nil {
 			return err

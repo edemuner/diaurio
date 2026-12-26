@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/edemuner/diaurio/internal/familia"
-	"github.com/edemuner/diaurio/internal/rotina"
 	"github.com/edemuner/diaurio/internal/validacao"
 )
 
@@ -63,8 +62,8 @@ func (t Task) validate(now time.Time) (time.Time, error) {
 	return start, nil
 }
 
-func (s Service) Create(ctx context.Context, user string, t Task) (rotina.Result, error) {
-	return (rotina.Service{DB: s.DB}).Execute(ctx, user, t.Group, t.Key, t, func(tx *sql.Tx, zone, op string) error {
+func (s Service) Create(ctx context.Context, user string, t Task) (familia.Result, error) {
+	return (familia.Service{DB: s.DB}).Execute(ctx, user, t.Group, t.Key, t, func(tx *sql.Tx, zone, op string) error {
 		return t.Schedule(ctx, tx, zone, op)
 	})
 }

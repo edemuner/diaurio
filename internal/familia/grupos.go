@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"errors"
+	"path"
 	"strings"
 	"time"
 	_ "time/tzdata"
@@ -22,26 +24,51 @@ type Group struct {
 	Members        []Member
 }
 
+const InitialZone = "America/Sao_Paulo"
+
+var ZoneChanged = errors.New("O fuso da família mudou. Atualize Hoje e confira o horário antes de tentar novamente.")
+
+type ZoneChange struct {
+	Group    string `json:"familia"`
+	Key      string `json:"chave"`
+	Previous string `json:"fuso_anterior"`
+	Zone     string `json:"fuso"`
+}
+
 func validZone(zone string) bool {
-	if zone == "" || zone == "Local" || len(zone) > 100 {
+	if zone == "" || zone == "Local" || zone == "localtime" || zone == "posixrules" || len(zone) > 100 || path.Clean(zone) != zone ||
+		strings.HasPrefix(zone, "posix/") || strings.HasPrefix(zone, "right/") {
 		return false
 	}
 	_, err := time.LoadLocation(zone)
 	return err == nil
 }
 
-func (s Service) Create(ctx context.Context, user, name, zone string) error {
+func (s Service) Create(ctx context.Context, user, name string) error {
 	name = strings.TrimSpace(name)
 	if !validName(name) {
 		return validacao.New("nome", "familia_invalida", "Informe o nome da família com até 100 bytes.")
 	}
-	if !validZone(zone) {
-		return validacao.New("fuso", "fuso_invalido", "Use um fuso horário válido, como America/Sao_Paulo.")
-	}
 	_, err := s.DB.ExecContext(ctx, `WITH nova AS (
  INSERT INTO app.familias(nome,fuso) VALUES($1,$2) RETURNING id)
- INSERT INTO app.membros(familia_id,usuario_id,administrador) SELECT id,$3,true FROM nova`, name, zone, user)
+ INSERT INTO app.membros(familia_id,usuario_id,administrador) SELECT id,$3,true FROM nova`, name, InitialZone, user)
 	return err
+}
+
+func (s Service) ChangeZone(ctx context.Context, user string, change ZoneChange) (Result, error) {
+	return s.execute(ctx, user, change.Group, change.Key, change, true, func(tx *sql.Tx, zone, _ string) error {
+		if !validZone(change.Zone) {
+			return validacao.New("fuso", "fuso_invalido", "Use um fuso horário válido, como America/Manaus.")
+		}
+		if change.Previous == "" {
+			return validacao.New("fuso_anterior", "fuso_ausente", "Consulte o fuso atual da família em Hoje.")
+		}
+		if change.Previous != zone {
+			return ZoneChanged
+		}
+		_, err := tx.ExecContext(ctx, "UPDATE app.familias SET fuso=$2 WHERE id=$1", change.Group, change.Zone)
+		return err
+	})
 }
 
 func (s Service) Groups(ctx context.Context, user string) ([]Group, error) {

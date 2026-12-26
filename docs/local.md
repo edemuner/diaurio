@@ -72,12 +72,24 @@ A API devolve `code` e `message` nos erros e inclui `field` quando há um campo 
 
 A migração 002 cria contas, sessões, famílias, membros e convites na subida. Para reproduzir em desenvolvimento, use dois perfis de navegador separados e a mesma origem `http://localhost:8080`. O navegador precisa aceitar cookies Secure em localhost. Fora do ambiente local, use HTTPS e preserve o Host no proxy. A interface requer JavaScript. Os POST exigem Origin da própria aplicação.
 
-1. Cadastre Ana com um e-mail fictício e senha de 8 a 50 caracteres. O cadastro já inicia a sessão. Recarregue a página e confirme que a sessão continua ativa. Crie Casa Verde e confira o fuso IANA sugerido. Só o administrador ativo pode criar convites.
+1. Cadastre Ana com um e-mail fictício e senha de 8 a 50 caracteres. O cadastro já inicia a sessão. Recarregue a página e confirme que a sessão continua ativa. Crie Casa Verde mantendo o fuso inicial `America/Sao_Paulo`. Só o administrador ativo pode criar convites.
 2. Clique em **Criar convite**. Copie o link inteiro e abra no segundo perfil. Em uso real, compartilhe por canal privado. Qualquer pessoa com o link e uma conta elegível pode entrar. O link expira em 24 horas.
 3. Na mesma aba, cadastre João. Confira o nome Casa Verde na prévia. Recarregue e verifique que a entrada na família ainda depende de **Aceitar convite**. Aceite. Na aba de Ana, use **Voltar às famílias**. Ambos devem ver os dois nomes.
 4. Em outro perfil, crie Bia e Casa Azul. Confira que Casa Verde não aparece e que o link usado falha. O teste TestFamilias também força a expiração no banco descartável e simula dois aceites simultâneos.
 
 O servidor cria conta e sessão na mesma operação. Se o cadastro falhar, nenhum cookie novo é enviado. Se perder a resposta, tente entrar antes de repetir o cadastro. A sessão dura 30 dias. **Sair** revoga apenas a sessão atual. Cadastro e entrada compartilham um limite de 12 tentativas por minuto por IP no processo. Um proxy pode concentrar clientes no mesmo limite. Não há verificação de titularidade de e-mail.
+
+### Fuso horário da família
+
+A B3 atualiza só a aplicação. Com `COMPOSE_FILE` definido e o banco local em execução, rode `docker compose up --build --wait --no-deps app`. Não há migração. A tela ainda mostra o campo no cadastro até B4. Na [API](../api/openapi.yaml), envie `{"nome":"Casa Verde"}` em `POST /familias`. O servidor define `America/Sao_Paulo`. Se o cliente antigo informar outro valor, recebe 400.
+
+Para testar em uma família fictícia, consulte `GET /hoje` na sessão de Ana. Use o identificador e o fuso da família escolhida. Confira se `administrador` é verdadeiro e envie o JSON abaixo em `POST /familias/fuso`, substituindo os valores de exemplo e gerando uma chave nova por edição.
+
+```json
+{"familia":"12345678-1234-4234-8234-123456789abc","chave":"0123456789abcdef0123456789abcdef","fuso_anterior":"America/Sao_Paulo","fuso":"America/Manaus"}
+```
+
+Confira o novo fuso em Hoje nas duas contas. Uma tarefa diária de 08h de São Paulo aparece às 07h em Manaus. O campo `fuso_original` indica como interpretar o último dia da série. Uma nova tarefa às 08h segue Manaus. Ao reenviar após perda de resposta, mantenha o corpo e a chave. Em 409, consulte Hoje antes de tentar outra edição. A conta de João, sem administração, recebe 404 ao tentar a troca.
 
 ### Recuperação administrativa
 
@@ -152,7 +164,7 @@ Com COMPOSE_FILE definido, execute `docker compose up --build --wait` e recarreg
 docker compose exec db psql -U diaurio -c 'SELECT count(*) AS total, count(DISTINCT (tarefa_id, prevista)) AS distintas FROM app.ocorrencias'
 ```
 
-A agenda usa o fuso da família mesmo quando o celular está em outro fuso. **Uma vez** gera um único horário. **Diária** e **Semanal** mantêm a hora local. Em mudanças de horário de verão, o sistema rejeita um início inexistente, pula repetições em horários inexistentes e gera uma única ocorrência quando a hora se repete. **Por intervalo** conta de 1 a 8.760 horas decorridas. O último dia é inclusivo. Sem data final, a sequência continua. O início admite até 366 dias de retroatividade e a antecedência vai de zero a sete dias.
+A agenda usa o fuso da família mesmo quando o celular está em outro fuso. **Uma vez** gera um único horário. **Diária** e **Semanal** mantêm a hora civil no fuso original da série. Em mudanças de horário de verão, o sistema rejeita um início inexistente, pula repetições em horários inexistentes e gera uma única ocorrência quando a hora se repete. **Por intervalo** conta de 1 a 8.760 horas decorridas. O último dia é inclusivo. Sem data final, a sequência continua. O início admite até 366 dias de retroatividade e a antecedência vai de zero a sete dias.
 
 O servidor cria a primeira ocorrência mesmo se o início for distante. Gera as demais até oito dias à frente, repõe na inicialização e verifica a cada hora. Cada transação salva também o próximo instante a gerar. A unicidade por tarefa e horário protege o reprocessamento. Se a reposição falhar, consulte os logs de app e db. O [contrato HTTP](../api/openapi.yaml) descreve os campos de `GET /hoje`, `POST /tarefas` e `POST /ocorrencias`. Se a resposta se perder, repita o envio no mesmo formulário sem editar os dados.
 

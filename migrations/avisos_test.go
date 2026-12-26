@@ -96,11 +96,13 @@ func testPush(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any) 
 	retry := func() { exec("UPDATE app.avisos SET proxima=now() WHERE familia_id=$1 AND estado='pendente'", group) }
 	id := create()
 	first := run("lembrete", joao, 503)
+	check(ana, "/familias/fuso", familia.ZoneChange{Group: group, Key: key(), Previous: "America/Sao_Paulo", Zone: "America/Manaus"}, 200)
 	run("", nil, 0)
 	retry()
 	if run("lembrete", joao, 201) != first {
 		t.Fatal("reenvio distinto")
 	}
+	check(ana, "/familias/fuso", familia.ZoneChange{Group: group, Key: key(), Previous: "America/Manaus", Zone: "America/Sao_Paulo"}, 200)
 	run("", nil, 0)
 	complete := agenda.Action{Group: group, ID: id, Key: key(), Kind: "concluir", Version: 1}
 	for range 2 {

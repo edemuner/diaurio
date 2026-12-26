@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/rotina"
 )
 
@@ -78,7 +79,7 @@ func testRoutine(t *testing.T, db *sql.DB, request func(*http.Cookie, string, an
 		go func() { replies <- request(ana, path, batch) }()
 	}
 	first, second := <-replies, <-replies
-	var result rotina.Result
+	var result familia.Result
 	check(first, 200, &result)
 	check(second, 200, nil)
 	if result.ID == "" || first.Body.String() != second.Body.String() {

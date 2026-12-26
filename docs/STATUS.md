@@ -6,9 +6,19 @@ Atualizado em 25/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e B1 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso. O próximo passo é implementar a regra no servidor e na API em **B3 (D34 e D39)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e B1 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. O próximo passo é mover o ajuste para Configurações em **B4 (D34 e D39)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
+
+## B3 • Fuso da família na API
+
+Em 25/12/2026, a partir de `0217917`, implementamos [D40](decisoes.md) em cerca de seis minutos de desenvolvimento e verificações locais. Sem migração de banco. Veja o [guia local](local.md#fuso-horário-da-família) e o [contrato HTTP](../api/openapi.yaml).
+
+- `POST /familias` aceita só o nome. O servidor define `America/Sao_Paulo`. O formulário atual ainda envia esse valor e continua funcionando. Outros fusos na criação recebem 400. A retirada do campo e o ajuste pela interface ficam para B4.
+- `POST /familias/fuso` exige administrador ativo, chave de reenvio, fuso anterior e novo fuso IANA. A [transação compartilhada](../internal/familia/operacoes.go) ordena as alterações com os agendamentos e registra a autoria. A agenda informa `fuso_original` para interpretar o fim de cada série.
+- Os [testes de integração](../migrations/fuso_test.go) cobriram duas contas, três cães, uma família isolada, administrador inativo, virada de data entre Kiritimati e Pago Pago, reenvio simultâneo e tardio, conflito de edições e revisão única. A troca para Manaus preservou a série das 08h de São Paulo, a última data, a dose assumida e o aviso adiado. O [teste da fila](../migrations/avisos_test.go) preservou o identificador do lembrete após a troca.
+- Passaram `sh deploy/check.sh` com PostgreSQL 17, detector de corridas, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, sintaxe JavaScript e validação do OpenAPI 0.11.0. No [Chrome](../tests/e2e/familia.cjs), a segunda conta exibiu Manaus e depois São Paulo sem recarregar a página. Passaram também agenda, doses, gastos, reconexão e exportação.
+- Conferimos os links locais e `git diff --check`. No Docker Desktop, atualizamos só o contêiner da aplicação, com o mesmo binário dos testes. A saúde retornou 200 e a nova rota recusou o acesso sem sessão com 401. O contêiner do banco foi preservado.
 
 ## B2 • Política de fuso da família
 
@@ -16,7 +26,7 @@ Em 25/12/2026, a partir de `b40a174`, o solicitante aprovou [D39](decisoes.md#po
 
 - Passou `go test -race -count=1 ./...` com PostgreSQL 17 descartável. Em seguida, em uma cópia temporária dos [testes de integração](../migrations/familia_test.go), simulamos a troca alterando apenas `familias.fuso` da Casa Verde no banco de teste. Usamos dois responsáveis, três cães e outra família isolada.
 - Na resposta de [GET /hoje](../internal/web/home.go) das duas contas, apareceu a tarefa diária das 08h de São Paulo às 07h em Manaus e o aviso às 06h45. Uma nova tarefa das 08h em Manaus teve aviso às 07h45. A [reposição concorrente](../internal/agenda/tarefas.go) manteve a série original e os intervalos de 12 horas. Um aviso adiado manteve o instante. Uma dose assumida manteve a reserva e a versão. O reenvio simulado de um lembrete preservou o identificador.
-- Passaram os links locais e `git diff --check`. O ensaio verificou o comportamento atual da agenda. A autorização da troca, a atualização automática dos outros aparelhos e a interface ainda dependem de B3 e B4.
+- Passaram os links locais e `git diff --check`. O ensaio verificou o comportamento atual da agenda. Naquele ensaio, a autorização da troca e a atualização dos outros aparelhos ficaram para B3 e a interface para B4.
 
 ## B1 • Configurações
 
@@ -50,9 +60,8 @@ Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir d
 
 O bloco B do [roteiro](execucao.md) cobre a navegação e o primeiro uso conforme [D33 a D35](decisoes.md).
 
-1. **B3 (D34 e D39). Aplicar a política de fuso na API.** Aceitar a criação só com o nome, validar o fuso IANA e a permissão para alterar, atualizar a revisão da família e testar concorrência, reenvio, isolamento e virada da data.
-2. **B4 (D34 e D39). Mover o fuso horário para Configurações.** Retirar o campo de Nova família, identificar a família e explicar o efeito da troca. Conferir os horários e o mês de gastos nas duas contas.
-3. **B5 (D35). Facilitar o cadastro de cães.** Mostrar o caminho mesmo para quem ainda não participa de uma família.
+1. **B4 (D34 e D39). Mover o fuso horário para Configurações.** Retirar o campo de Nova família, identificar a família e explicar o efeito da troca. Conferir os horários e o mês de gastos nas duas contas.
+2. **B5 (D35). Facilitar o cadastro de cães.** Mostrar o caminho mesmo para quem ainda não participa de uma família.
 
 ### Tickets de usabilidade
 

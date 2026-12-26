@@ -518,7 +518,7 @@ async function test() {
     await ana.getByLabel('Nome da família').fill('Casa Verde')
     await ana.getByLabel('Fuso horário').fill('Inexistente')
     await ana.getByText('Criar família').click()
-    await checkField(ana, ana.locator('form[action="/familias"]'), 'fuso', 'Use um fuso horário válido')
+    await checkField(ana, ana.locator('form[action="/familias"]'), 'fuso', 'Use America/Sao_Paulo para criar a família')
     assert.equal(await ana.getByLabel('Nome da família').inputValue(), 'Casa Verde')
     await ana.getByLabel('Fuso horário').fill('America/Sao_Paulo')
     await ana.getByText('Criar família').click()
@@ -658,6 +658,19 @@ async function test() {
       assert.ok(await joao.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         [...document.images].every(img => img.naturalWidth > 0)))
     }
+    // O aviso de revisão deve atualizar a outra conta sem recarregar a página.
+    let anterior = familias[0].fuso
+    assert.equal(anterior, 'America/Sao_Paulo')
+    for (const fuso of ['America/Manaus', 'America/Sao_Paulo']) {
+      const response = await ana.request.post(base + '/familias/fuso', {
+        headers: { Origin: base },
+        data: { familia: familias[0].id, chave: randomUUID().replaceAll('-', ''), fuso_anterior: anterior, fuso }
+      })
+      assert.equal(response.status(), 200)
+      await joao.waitForFunction(zone => document.querySelector('.name + small')?.textContent === zone, fuso)
+      anterior = fuso
+    }
+    console.log('Fuso atualizado na segunda conta pelo fluxo de eventos.')
     await routine(ana, joao, bia, familias[0])
     await agenda(ana, joao, bia, familias[0])
     await medication(ana, joao, bia, familias[0])

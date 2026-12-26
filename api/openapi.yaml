@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.10.0
+  version: 0.11.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
@@ -255,6 +255,9 @@ paths:
   /familias:
     post:
       summary: Cria família com o usuário como administrador
+      description: >-
+        Envie somente o nome. O servidor inicia a família em America/Sao_Paulo.
+        Por compatibilidade, aceita o campo fuso apenas com esse valor.
       security: [{sessao: []}]
       requestBody:
         required: true
@@ -262,15 +265,55 @@ paths:
           application/json:
             schema:
               type: object
-              required: [nome, fuso]
+              required: [nome]
               properties:
                 nome: {type: string}
-                fuso: {type: string, example: America/Sao_Paulo}
+                fuso: {type: string, deprecated: true, enum: [America/Sao_Paulo]}
       responses:
         '200': {$ref: '#/components/responses/Sucesso'}
         '400': {$ref: '#/components/responses/Dados'}
         '401': {$ref: '#/components/responses/Autenticacao'}
         '403': {$ref: '#/components/responses/Origem'}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
+  /familias/fuso:
+    post:
+      summary: Altera o fuso da família como administrador ativo
+      description: >-
+        Consulte fuso e administrador em GET /hoje. Envie o fuso lido em fuso_anterior
+        e um identificador IANA em fuso. A mudança afeta a exibição e os novos
+        agendamentos. As séries existentes conservam o fuso original. A revisão da
+        família sinaliza a mudança em GET /eventos. Em caso de resposta perdida, reenvie
+        os mesmos dados com a mesma chave para recuperar a operação sem repetir a alteração.
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [familia, chave, fuso_anterior, fuso]
+              properties:
+                familia: {type: string, format: uuid}
+                chave: {type: string, pattern: '^[a-f0-9]{32}$'}
+                fuso_anterior: {type: string, minLength: 1, example: America/Sao_Paulo}
+                fuso: {type: string, minLength: 1, maxLength: 100, example: America/Manaus}
+      responses:
+        '200': {$ref: '#/components/responses/Operacao'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '409':
+          description: >-
+            fuso_alterado indica que o fuso anterior diverge do atual.
+            chave_reutilizada indica que a chave já foi usada com outros dados.
+            Consulte GET /hoje antes de enviar outra alteração com uma nova chave.
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Erro'}
         '415': {$ref: '#/components/responses/Formato'}
         '503': {$ref: '#/components/responses/Falha'}
   /convidar:
@@ -984,22 +1027,23 @@ components:
       enum: [unica, diaria, semanal, intervalo]
     Ocorrencia:
       type: object
-      required: [id, cao, titulo, repeticao, prevista, aviso, versao, estado]
+      required: [id, cao, titulo, repeticao, fuso_original, prevista, aviso, versao, estado]
       properties:
         id: {type: string, format: uuid}
         cao: {type: string, format: uuid}
         titulo: {type: string, description: Nome do medicamento nas doses ou título da tarefa}
         dose: {type: string, description: Decimal positivo com ponto como separador}
         unidade: {type: string}
-        fim: {type: string, format: date}
+        fim: {type: string, format: date, description: Último dia inclusivo no fuso original}
+        fuso_original: {type: string, description: Fuso da família quando a tarefa foi criada}
         assumida_por: {type: string, description: Nome de quem assumiu uma dose ainda sem confirmação}
         minha: {type: boolean, description: Presente e verdadeiro se a sessão pertence a quem assumiu}
         adiado: {type: boolean, description: Presente e verdadeiro quando o aviso foi adiado}
         responsavel: {type: string, description: Nome do membro designado}
         repeticao: {$ref: '#/components/schemas/Repeticao'}
         horas: {type: integer, minimum: 1}
-        prevista: {type: string, format: date-time, description: Horário original no fuso da família}
-        aviso: {type: string, format: date-time, description: Horário planejado. Sem envio nesta etapa.}
+        prevista: {type: string, format: date-time, description: Instante previsto exibido no fuso atual da família}
+        aviso: {type: string, format: date-time, description: Horário do aviso no fuso atual da família}
         versao: {type: integer, minimum: 1}
         estado: {type: string, enum: [pendente, atrasada, concluida]}
         conclusao: {type: string, format: date-time}

@@ -35,8 +35,8 @@ func (t Treatment) validate() error {
 	return nil
 }
 
-func (s Service) Create(ctx context.Context, user string, t Treatment) (rotina.Result, error) {
-	return (rotina.Service{DB: s.DB}).Execute(ctx, user, t.Group, t.Key, t, func(tx *sql.Tx, zone, op string) error {
+func (s Service) Create(ctx context.Context, user string, t Treatment) (familia.Result, error) {
+	return (familia.Service{DB: s.DB}).Execute(ctx, user, t.Group, t.Key, t, func(tx *sql.Tx, zone, op string) error {
 		if err := t.validate(); err != nil {
 			return err
 		}
@@ -93,8 +93,8 @@ type Action struct {
 	Notes   string `json:"notas"`
 }
 
-func (s Service) Change(ctx context.Context, user string, a Action) (rotina.Result, error) {
-	return (rotina.Service{DB: s.DB}).Execute(ctx, user, a.Group, a.Key, a, func(tx *sql.Tx, zone, op string) error {
+func (s Service) Change(ctx context.Context, user string, a Action) (familia.Result, error) {
+	return (familia.Service{DB: s.DB}).Execute(ctx, user, a.Group, a.Key, a, func(tx *sql.Tx, zone, op string) error {
 		loc, err := time.LoadLocation(zone)
 		if err != nil {
 			return err

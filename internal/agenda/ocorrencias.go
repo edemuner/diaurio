@@ -14,6 +14,7 @@ type Occurrence struct {
 	Dose     string     `json:"dose,omitempty"`
 	Unit     string     `json:"unidade,omitempty"`
 	End      string     `json:"fim,omitempty"`
+	Zone     string     `json:"fuso_original"`
 	Claimant string     `json:"assumida_por,omitempty"`
 	Mine     bool       `json:"minha,omitempty"`
 	Delayed  bool       `json:"adiado,omitempty"`
@@ -55,7 +56,7 @@ func (c *Conflict) Error() string {
 
 const occurrenceSQL = `SELECT o.id,o.cao_id,coalesce(med.nome,t.titulo),coalesce(r.nome,''),t.repeticao,t.horas,o.prevista,o.aviso,o.versao,a.instante,coalesce(u.nome,''),
  coalesce(tr.dose::text,''),coalesce(tr.unidade,''),coalesce(to_char(t.fim,'YYYY-MM-DD'),''),
- coalesce(d.nome,''),coalesce(o.assumida_por=$1,false),o.adiamento_id IS NOT NULL
+ coalesce(d.nome,''),coalesce(o.assumida_por=$1,false),o.adiamento_id IS NOT NULL,t.fuso
  FROM app.ocorrencias o JOIN app.tarefas t ON t.id=o.tarefa_id
  LEFT JOIN app.tratamentos tr ON tr.tarefa_id=t.id
  LEFT JOIN app.medicamentos med ON med.id=tr.medicamento_id
@@ -67,7 +68,7 @@ const occurrenceSQL = `SELECT o.id,o.cao_id,coalesce(med.nome,t.titulo),coalesce
 
 func scan(row interface{ Scan(...any) error }, now time.Time) (Occurrence, error) {
 	var o Occurrence
-	err := row.Scan(&o.ID, &o.Dog, &o.Title, &o.Owner, &o.Repeat, &o.Hours, &o.Due, &o.Alert, &o.Version, &o.Done, &o.Author, &o.Dose, &o.Unit, &o.End, &o.Claimant, &o.Mine, &o.Delayed)
+	err := row.Scan(&o.ID, &o.Dog, &o.Title, &o.Owner, &o.Repeat, &o.Hours, &o.Due, &o.Alert, &o.Version, &o.Done, &o.Author, &o.Dose, &o.Unit, &o.End, &o.Claimant, &o.Mine, &o.Delayed, &o.Zone)
 	if err != nil {
 		return o, err
 	}
@@ -157,8 +158,8 @@ func Lock(ctx context.Context, tx *sql.Tx, user, group, id string, version int, 
 	return o, err
 }
 
-func (s Service) Change(ctx context.Context, user string, a Action) (rotina.Result, error) {
-	return (rotina.Service{DB: s.DB}).Execute(ctx, user, a.Group, a.Key, a, func(tx *sql.Tx, zone, op string) error {
+func (s Service) Change(ctx context.Context, user string, a Action) (familia.Result, error) {
+	return (familia.Service{DB: s.DB}).Execute(ctx, user, a.Group, a.Key, a, func(tx *sql.Tx, zone, op string) error {
 		loc, err := time.LoadLocation(zone)
 		if err != nil {
 			return err

@@ -8,7 +8,7 @@ A primeira entrega deve responder, numa única tela, quais cães comeram hoje, q
 
 ## 2. Experiência e fluxos
 
-Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Histórico no cartão de cada cão e visão conjunta em Hoje. Família e exportação em Mais. O botão **Configurações** abre as opções de instalação e notificações conforme [D33](decisoes.md). O ajuste de fuso seguirá a [política aprovada em B2](decisoes.md#política-de-fuso-da-família). Exemplo fictício da tela inicial de um celular em 15/12/2026 às 08:30.
+Barra inferior com **Hoje**, **Cães**, **Agenda**, **Gastos** e **Mais**. Histórico no cartão de cada cão e visão conjunta em Hoje. Família e exportação em Mais. O botão **Configurações** abre as opções de instalação e notificações conforme [D33](decisoes.md). A API já aplica a [política de fuso aprovada em B2](decisoes.md#política-de-fuso-da-família). O controle na tela fica para B4. Exemplo fictício da tela inicial de um celular em 15/12/2026 às 08:30.
 
     Hoje                              Família
     1 atrasada    2 pendentes    4 concluídas

@@ -96,15 +96,17 @@ func TestFamilias(t *testing.T) {
 			t.Fatal("o cadastro recusado deve manter apenas a sessão original", err)
 		}
 	})
-	create := func(c *http.Cookie, name string) {
-		check(request(c, "/familias", fields{"nome": name, "fuso": "America/Sao_Paulo"}), 200)
+	for _, zone := range []string{"", "Local", "America/Manaus"} {
+		if !strings.Contains(check(request(ana, "/familias", fields{"nome": "Casa Verde", "fuso": zone}), 400), "fuso_invalido") {
+			t.Fatal("o cliente não deve escolher o fuso inicial")
+		}
 	}
-	create(ana, "Casa Verde")
-	create(bia, "Casa Azul")
+	check(request(ana, "/familias", fields{"nome": "Casa Verde"}), 200)
+	check(request(bia, "/familias", fields{"nome": "Casa Azul", "fuso": "America/Sao_Paulo"}), 200)
 	home := func(c *http.Cookie) string { return check(request(c, "/hoje", nil), 200) }
 	var state struct {
 		Autenticado bool
-		Familias    []struct{ ID, Hoje string }
+		Familias    []struct{ ID, Hoje, Fuso string }
 	}
 	if err := json.Unmarshal([]byte(home(ana)), &state); err != nil || !state.Autenticado || len(state.Familias) != 1 {
 		t.Fatal("família ausente")
@@ -112,7 +114,7 @@ func TestFamilias(t *testing.T) {
 	g := state.Familias[0]
 	var today string
 	err = db.QueryRow("SELECT to_char(now() AT TIME ZONE fuso, 'YYYY-MM-DD') FROM app.familias WHERE id=$1", g.ID).Scan(&today)
-	if err != nil || g.Hoje != today {
+	if err != nil || g.Hoje != today || g.Fuso != "America/Sao_Paulo" {
 		t.Fatal("data local incorreta")
 	}
 	group := fields{"familia": g.ID}
@@ -199,6 +201,7 @@ func TestFamilias(t *testing.T) {
 	})
 	t.Run("Despesas", func(t *testing.T) { testExpenses(t, db, request, g.ID, today, ana, joao, bia) })
 	t.Run("Exportação", func(t *testing.T) { testExport(t, db, request, g.ID, id, ana, joao, bia) })
+	t.Run("Fuso", func(t *testing.T) { testZone(t, db, request, g.ID, id, ana, joao, bia) })
 	t.Run("Avisos", func(t *testing.T) { testPush(t, db, request, g.ID, id, ana, joao, bia) })
 	if _, err := db.Exec("UPDATE app.membros SET ativo=false WHERE familia_id=$1 AND NOT administrador", g.ID); err != nil {
 		t.Fatal(err)

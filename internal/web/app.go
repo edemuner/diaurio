@@ -19,6 +19,7 @@ import (
 	"github.com/edemuner/diaurio/internal/familia"
 	"github.com/edemuner/diaurio/internal/rotina"
 	"github.com/edemuner/diaurio/internal/saude"
+	"github.com/edemuner/diaurio/internal/validacao"
 )
 
 //go:embed index.html
@@ -86,6 +87,7 @@ func WithPush(db *sql.DB, log *slog.Logger, public string) http.Handler {
 	mux.HandleFunc("POST /avisos", a.handle)
 	mux.HandleFunc("POST /avisos/desativar", a.handle)
 	mux.HandleFunc("GET /hoje", a.handle)
+	mux.HandleFunc("POST /familias/fuso", a.handle)
 	mux.HandleFunc("GET /exportacao", a.handle)
 	mux.HandleFunc("GET /despesas", a.handle)
 	mux.HandleFunc("POST /despesas", a.handle)
@@ -122,7 +124,7 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch r.URL.Path {
-		case "/despesas", "/avisos", "/tratamentos", "/doses", "/atividades", "/tarefas", "/ocorrencias":
+		case "/familias/fuso", "/despesas", "/avisos", "/tratamentos", "/doses", "/atividades", "/tarefas", "/ocorrencias":
 		default:
 			var err error
 			fields, err = readFields(w, r)
@@ -288,7 +290,17 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 	case "/hoje":
 		return a.loadHome(ctx, user)
 	case "/familias":
-		return nil, s.Create(ctx, user, p["nome"], p["fuso"])
+		// A tela anterior ainda envia o valor inicial.
+		if zone, sent := p["fuso"]; sent && zone != familia.InitialZone {
+			return nil, validacao.New("fuso", "fuso_invalido", "Use America/Sao_Paulo para criar a família. O fuso pode ser alterado após o cadastro.")
+		}
+		return nil, s.Create(ctx, user, p["nome"])
+	case "/familias/fuso":
+		var change familia.ZoneChange
+		if err := readObject(w, r, 8192, &change); err != nil {
+			return nil, err
+		}
+		return s.ChangeZone(ctx, user, change)
 	case "/convidar":
 		token, err := s.Invite(ctx, user, p["familia"])
 		return map[string]string{"convite": token}, err

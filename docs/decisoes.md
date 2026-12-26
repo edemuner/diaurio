@@ -70,6 +70,8 @@ D38. Em 20/12/2026, o solicitante pediu a implementação do próximo passo de m
 
 D39. Em 25/12/2026, o solicitante aprovou a [política de fuso da família](#política-de-fuso-da-família) em B2. A decisão completa D34 e substitui a sugestão de fuso no cadastro por um valor inicial definido pelo servidor. A implementação segue em B3 e B4 do [roteiro](execucao.md).
 
+D40. Em 25/12/2026, o solicitante pediu a implementação do próximo passo, B3 do [roteiro](execucao.md), sem ressalvas adicionais. Aplicar D34 e D39 no servidor e na API, com criação pelo nome, controle de acesso à mudança de fuso e sincronização da família. A mudança de interface continua em B4.
+
 ## Política de fuso da família
 
 **Aprovada em B2 (D39).** A família começa em `America/Sao_Paulo`. Todos os membros ativos podem consultar o fuso. Só administradores ativos da própria família podem alterá-lo. O valor inicial independe do aparelho de quem cria a família. A restrição de edição segue o modelo dos convites, pois uma alteração pode mudar o dia e os horários exibidos para todos os responsáveis.
@@ -86,6 +88,12 @@ Ao trocar de São Paulo para Manaus, uma tarefa diária das 08h de São Paulo ap
 | Avisos | Preservar antecedência, instantes já adiados e fila de envio, sem repetir avisos. Interpretar um novo adiamento no fuso atual da família. |
 
 **Alternativa avaliada.** Reprogramar as pendências futuras de horário fixo manteria as 08h no relógio de Manaus, deslocando o instante em uma hora. Seria preciso conciliar as ocorrências já geradas com as próximas, preservar intervalos e reservas e revisar adiamentos e avisos já enfileirados. Conservar o fuso de cada tarefa evita deslocar tratamentos em curso. Em contrapartida, a hora e até a data exibidas podem mudar. Por exemplo, a última dose prevista para 00h30 de 01/01 em São Paulo aparece às 23h30 de 31/12 em Manaus.
+
+## Detalhes de implementação de B3
+
+Em 25/12/2026, aplicamos D39 e D40 na [API](../api/openapi.yaml). O servidor define o fuso inicial. Para manter a tela atual funcionando até B4, a criação ainda aceita o envio explícito de `America/Sao_Paulo`. Recusar outros valores evita que a família acredite ter cadastrado um horário que o servidor ignorou. Clientes que escolhiam outro fuso na criação precisam fazer a troca após o cadastro.
+
+A mudança usa a [transação compartilhada](../internal/familia/operacoes.go) dos registros da família. O bloqueio da família antes de ler o fuso ordena a troca e os agendamentos concorrentes. O gatilho existente atualiza a revisão uma vez por operação. O reenvio exige a mesma autorização de administrador ativo e devolve a operação original. A comparação com `fuso_anterior` evita sobrescrever um valor diferente do consultado. Comparar a revisão inteira também rejeitaria a troca após uma simples pesagem. Se o fuso mudar e voltar ao mesmo valor, a comparação aceita o pedido.
 
 ## Detalhes de implementação da etapa 9
 
