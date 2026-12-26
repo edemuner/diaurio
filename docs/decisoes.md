@@ -74,6 +74,8 @@ D40. Em 25/12/2026, o solicitante pediu a implementação do próximo passo, B3 
 
 D41. Em 26/12/2026, o solicitante autorizou B4 e B5 do [roteiro](execucao.md), com um agente por etapa e sem ressalvas adicionais. B4 aplica D34 e D39 na interface de Configurações e na agenda. B5 executa D35 no primeiro acesso e em Hoje, mantendo o vínculo do cão com a família e o aceite explícito de convites.
 
+D42. Em 26/12/2026, o solicitante pediu a implementação de C1 do [roteiro](execucao.md), sem ressalvas adicionais. Preservar o cadastro de cão em edição ao registrar um passeio e ao receber atualizações de Hoje. Proteger os dados ao perder a sessão ou trocar de conta. A confirmação de descarte das janelas continua em C2, segunda parte de [U01](usabilidade.md#prioridade-alta).
+
 ## Política de fuso da família
 
 **Aprovada em B2 (D39).** A família começa em `America/Sao_Paulo`. Todos os membros ativos podem consultar o fuso. Só administradores ativos da própria família podem alterá-lo. O valor inicial independe do aparelho de quem cria a família. A restrição de edição segue o modelo dos convites, pois uma alteração pode mudar o dia e os horários exibidos para todos os responsáveis.
@@ -90,6 +92,10 @@ Ao trocar de São Paulo para Manaus, uma tarefa diária das 08h de São Paulo ap
 | Avisos | Preservar antecedência, instantes já adiados e fila de envio, sem repetir avisos. Interpretar um novo adiamento no fuso atual da família. |
 
 **Alternativa avaliada.** Reprogramar as pendências futuras de horário fixo manteria as 08h no relógio de Manaus, deslocando o instante em uma hora. Seria preciso conciliar as ocorrências já geradas com as próximas, preservar intervalos e reservas e revisar adiamentos e avisos já enfileirados. Conservar o fuso de cada tarefa evita deslocar tratamentos em curso. Em contrapartida, a hora e até a data exibidas podem mudar. Por exemplo, a última dose prevista para 00h30 de 01/01 em São Paulo aparece às 23h30 de 31/12 em Manaus.
+
+## Detalhes de implementação de C1
+
+Em 26/12/2026, conforme D42, a [PWA](../internal/web/app.js) passou a guardar o formulário de cadastro alterado em memória na aba, por conta e família. Reaproveitar o formulário mantém a foto e a chave de reenvio sem gravar dados pessoais no armazenamento persistente do navegador. Recarregar a página encerra a edição. Antes de retomar, o aplicativo consulta Hoje porque outra aba pode ter trocado a conta. Isso exige conexão e preserva D04 e D05. A confirmação de sucesso libera apenas o rascunho daquela família.
 
 ## Detalhes de implementação de B5
 

@@ -209,6 +209,7 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 <template id="newDog">
 <form action="/caes" method="post" enctype="multipart/form-data">
 <input type="hidden" name="familia"><input type="hidden" name="chave">
+<small>Se fechar, toque em Cadastrar cão para continuar nesta aba. Sair ou recarregar a página apaga o rascunho.</small>
 <label>Nome do cão<input name="nome" required maxlength="50"></label>
 <label>Foto (JPEG ou PNG, até 5 MiB e 16 MP)<input type="file" name="foto" accept="image/jpeg,image/png"></label>
 <label>Raça<input name="raca"></label>

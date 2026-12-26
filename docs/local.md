@@ -149,7 +149,11 @@ Ao subir a nova imagem, a migração 003 cria os perfis e pesagens. O Compose mo
 - **Por convite.** Abra o link, confira o nome da família e escolha **Aceitar e cadastrar cão**. Para entrar sem abrir o cadastro, use **Aceitar convite**.
 - **Quem já participa.** Toque em **Cadastrar cão** antes da agenda. Qualquer membro ativo pode cadastrar. Se participar de mais de uma família, use o nome no topo de Hoje para ir diretamente ao grupo desejado.
 
-Confira a família no título da janela. A [API](../api/openapi.yaml) devolve o identificador em `familia` com `ok: true` ao criar o grupo ou aceitar o convite. O aplicativo usa esse identificador para abrir o cadastro na família escolhida. Fechar a janela descarta os campos preenchidos.
+Confira a família no título da janela. A [API](../api/openapi.yaml) devolve o identificador em `familia` com `ok: true` ao criar o grupo ou aceitar o convite. O aplicativo usa esse identificador para abrir o cadastro na família escolhida.
+
+Para interromper o cadastro e registrar um passeio, use **Fechar** ou Esc. Depois, toque em **Cadastrar cão** na mesma família e na mesma aba. O aplicativo confere o acesso e recupera os campos e a foto. Se outra pessoa registrar um cuidado durante o preenchimento, feche a janela para conferir a atualização e retome o cadastro da mesma forma.
+
+Cada família pode ter um rascunho por aba. Salvar o cão ou perder o acesso à família apaga esse rascunho. Sair, perder a sessão, trocar de conta, recarregar ou fechar a aba apaga todos os rascunhos da aba. Se a resposta de um envio se perder, confira Hoje antes de repetir. O [teste no Chrome](../tests/e2e/caes.cjs) verifica o reenvio com os mesmos dados e a mesma chave.
 
 Só o nome do cão é obrigatório. Fotos JPEG ou PNG de até 5 MiB e 16 megapixels são convertidas para JPEG sem metadados. Em **Ver perfil**, confira as informações compartilhadas. Em **Registrar peso**, informe kg com até três casas decimais e uma data entre o nascimento, se conhecido, e hoje no fuso da família. O cartão mostra a medição de data mais recente. Na mesma data prevalece a última inserção. No segundo aparelho, toque em **DiÁUrio** para consultar Hoje novamente.
 
@@ -260,7 +264,7 @@ A chave privada usa 32 bytes em base64url sem preenchimento. O servidor deriva a
 
 ### Diagnóstico
 
-O [fluxo SSE](../internal/web/eventos.go) envia apenas `atualizar`. O cliente consulta Hoje ao receber o evento, ao voltar ao primeiro plano, na reconexão e a cada 30 segundos com a página visível. Em caso de desconexão, volta a verificar em quatro segundos. Para atualizar manualmente, toque em **DiÁUrio**. Isso descarta edições abertas.
+O [fluxo SSE](../internal/web/eventos.go) envia apenas `atualizar`. O cliente consulta Hoje ao receber o evento, ao voltar ao primeiro plano, na reconexão e a cada 30 segundos com a página visível. Em caso de desconexão, volta a verificar em quatro segundos. Para atualizar manualmente, toque em **DiÁUrio**. Isso preserva os rascunhos de cadastro de cão e pode descartar outras edições.
 
 A [fila](../internal/avisos/fila.go) verifica os lembretes a cada dez segundos e grava as conclusões na transação da atividade. Um aviso vale 15 minutos. A cada tentativa, a fila confere a sessão e o vínculo ativo. Para lembretes, também confere o horário, a atribuição e a ausência de conclusão. Uma reserva dura um minuto. Falhas de rede, HTTP 408, 429 e 5xx admitem até cinco tentativas no total. HTTP 404 ou 410 do provedor remove a assinatura. Os registros de fila são limpos um dia depois do vencimento.
 

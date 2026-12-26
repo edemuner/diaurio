@@ -45,6 +45,99 @@ async function save(page, name) {
   await page.getByRole('heading', { name, exact: true }).waitFor()
 }
 
+async function drafts(ana, joao, green, violet) {
+  const family = group => joao.locator('.group').filter({ hasText: group.nome })
+  const open = async group => {
+    await register(family(group)).press('Enter')
+    await profile(joao, group)
+  }
+  const dialog = joao.getByRole('dialog')
+  const name = dialog.getByLabel('Nome do cão')
+  const photo = dialog.getByLabel('Foto')
+  const key = dialog.locator('[name=chave]')
+  const notes = dialog.getByLabel('Notas')
+  await open(green)
+  const original = await key.inputValue()
+  const png = await joao.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1])
+  await name.fill('Pipoca')
+  await photo.setInputFiles({ name: 'teste.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await dialog.getByLabel('Sexo').selectOption('Fêmea')
+  await notes.fill('Em edição')
+  await button(dialog, 'Fechar').click()
+  await open(violet)
+  assert.equal(await name.inputValue(), '')
+  assert.equal(await photo.inputValue(), '')
+  await name.fill('Estrela')
+  await joao.keyboard.press('Escape')
+
+  await button(family(green).locator('article').first(), 'Passeio').click()
+  await button(dialog, 'Registrar agora').click()
+  await joao.getByText('Passeio registrado.').waitFor()
+  await family(green).locator('.latest').getByText(/Hoje às .* · João/).waitFor()
+  await open(green)
+  assert.equal(await name.inputValue(), 'Pipoca')
+  assert.equal(await key.inputValue(), original)
+  assert.equal(await dialog.getByLabel('Sexo').inputValue(), 'Fêmea')
+  assert.equal(await photo.evaluate(input => input.files[0].name), 'teste.png')
+  await notes.focus()
+  await post(ana, '/atividades', {
+    familia: green.id, tipo: 'passeio', chave: randomUUID().replaceAll('-', ''), caes: [{ cao: green.caes[1].id }]
+  })
+  await dialog.getByText(/Hoje mudou/).waitFor()
+  assert.ok(await focused(notes))
+  assert.equal(await notes.inputValue(), 'Em edição')
+  await joao.keyboard.press('Escape')
+  await family(green).locator('.latest').getByText(/Hoje às .* · Ana/).waitFor()
+  await open(green)
+  assert.equal(await key.inputValue(), original)
+
+  // Perder a resposta e retomar o mesmo envio não duplica o cadastro.
+  await joao.route('**/caes', async route => {
+    assert.equal((await route.fetch()).status(), 200)
+    await route.abort()
+  }, { times: 1 })
+  await button(dialog, 'Salvar cão').click()
+  await dialog.getByRole('alert').waitFor()
+  await button(dialog, 'Fechar').click()
+  await open(green)
+  assert.equal(await key.inputValue(), original)
+  await button(dialog, 'Salvar cão').click()
+  await joao.getByText('Cão cadastrado.').waitFor()
+  const [updated] = await groups(joao)
+  assert.equal(updated.caes.length, 4)
+  assert.ok(updated.caes.some(dog => dog.nome === 'Pipoca' && dog.foto && dog.notas === 'Em edição'))
+  await open(green)
+  assert.equal(await name.inputValue(), '')
+  assert.equal(await photo.inputValue(), '')
+  assert.notEqual(await key.inputValue(), original)
+  await name.fill('Só de João')
+  await joao.keyboard.press('Escape')
+  await open(violet)
+  assert.equal(await name.inputValue(), 'Estrela')
+
+  // A sessão expira com um cadastro aberto e outro guardado.
+  const previous = await joao.context().cookies()
+  await joao.context().clearCookies()
+  await joao.evaluate(() => window.dispatchEvent(new Event('online')))
+  await button(joao, 'Entrar').waitFor()
+  assert.equal(await joao.locator('form[action="/caes"]').count(), 0)
+  await joao.context().addCookies(previous)
+  await joao.getByRole('link', { name: 'DiÁUrio' }).click()
+  await open(green)
+  assert.equal(await name.inputValue(), '')
+  await name.fill('Privado')
+  await button(dialog, 'Fechar').click()
+
+  // A conta muda em outra aba sem passar pela tela de acesso nesta.
+  await joao.context().addCookies(await ana.context().cookies())
+  await register(family(green)).click()
+  await family(violet).waitFor({ state: 'detached' })
+  assert.equal(await dialog.count(), 0)
+  await open(green)
+  assert.equal(await name.inputValue(), '')
+  console.log('Rascunhos por família, passeio, atualização remota, foto, reenvio e perda de sessão verificados.')
+}
+
 async function test() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
@@ -113,6 +206,7 @@ async function test() {
     assert.deepEqual(violet.caes.map(dog => dog.nome), ['Sol'])
     assert.deepEqual((await groups(ana)).map(family => family.id), [group.id])
     console.log('Cadastro de cão após criação e convite, membro comum, agenda cheia e duas famílias verificados.')
+    await drafts(ana, invited, green, violet)
   } finally {
     await browser.close()
   }

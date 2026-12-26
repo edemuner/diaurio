@@ -78,6 +78,7 @@ document.addEventListener('invalid', event => {
 }, true)
 
 function account(message) {
+  dogDrafts.clear()
   stopSync()
   logout.hidden = true
   main.replaceChildren(clone('account'))
@@ -633,14 +634,36 @@ function navigation(view, group) {
   }
 }
 
+// Manter o próprio formulário na aba preserva a foto e a chave de reenvio.
+const dogDrafts = new Map()
+
 function newDog(group, confirmation) {
+  main.querySelectorAll('.add-dog')[snapshot.familias.indexOf(group)].focus()
   const dialog = panel('Cadastrar cão · ' + group.nome)
-  const form = clone('newDog').firstElementChild
-  form.elements.familia.value = group.id
-  form.elements.chave.value = key()
+  const draft = dogDrafts.get(group.id)
+  const form = draft?.form || clone('newDog').firstElementChild
+  if (!draft) {
+    form.elements.familia.value = group.id
+    form.elements.chave.value = key()
+    const user = snapshot.usuario
+    form.addEventListener('input', () => dogDrafts.set(group.id, {user, form}), {once: true})
+  } else {
+    clearError(form)
+    form.querySelector('button').disabled = false
+  }
   form.elements.nascimento.max = group.hoje
   if (confirmation) dialog.append(notice('success', confirmation))
   dialog.append(form)
+}
+
+async function openDog(group) {
+  const draft = dogDrafts.get(group.id)
+  if (!draft) return newDog(group)
+  // Outra aba pode ter trocado de conta desde o último evento.
+  await perform(readUpdates)
+  if (disconnected || !navigator.onLine || dogDrafts.get(group.id) !== draft) return
+  const current = snapshot?.familias.find(g => g.id === group.id)
+  if (current) newDog(current)
 }
 
 function family(group) {
@@ -662,7 +685,7 @@ function family(group) {
   for (const dog of group.caes) dogs.append(dogCard(dog, group))
   if (!group.administrador) view.querySelector('form[action="/convidar"]').remove()
   for (const input of view.querySelectorAll('[name=familia]')) input.value = group.id
-  view.querySelector('.add-dog').onclick = () => newDog(group)
+  view.querySelector('.add-dog').onclick = () => openDog(group)
   navigation(view, group)
   const box = view.querySelector('.export')
   box.querySelector('button').onclick = async () => {
@@ -753,10 +776,7 @@ async function home(confirmation, dogFamily) {
     if (history.state?.settings) return showSettings(true)
     if (dogFamily) {
       const group = state.familias.find(g => g.id === dogFamily)
-      if (group) {
-        main.querySelectorAll('.add-dog')[state.familias.indexOf(group)].focus()
-        return newDog(group, confirmation)
-      }
+      if (group) return newDog(group, confirmation)
     }
     if (confirmation) {
       const success = notice('success', confirmation)
@@ -856,6 +876,7 @@ async function submit(form, submitter) {
     case '/familias':
       return home('Família criada.', button.hasAttribute('data-register-dog') && result.familia)
     case '/caes':
+      dogDrafts.delete(data.get('familia'))
       return home('Cão cadastrado.')
     case '/despesas':
       return home('Despesa registrada em ' + monthName(data.get('data').slice(0, 7)) + '.')
@@ -1015,6 +1036,9 @@ function firstDog(form) {
 }
 
 function renderHome(state) {
+  for (const [id, draft] of dogDrafts) {
+    if (draft.user !== state.usuario || !state.familias.some(group => group.id === id)) dogDrafts.delete(id)
+  }
   renderZones(state)
   snapshot = state
   pending = false
@@ -1137,8 +1161,10 @@ async function readUpdates() {
       stream = null
       sync()
     }
-  } catch {
-    if (current === generation) connection(true)
+  } catch (error) {
+    if (current !== generation) return
+    if (error.status === 401) return account(notice('error', error.message))
+    connection(true)
   }
 }
 
