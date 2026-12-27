@@ -78,6 +78,38 @@ D42. Em 26/12/2026, o solicitante pediu a implementação de C1 do [roteiro](exe
 
 D43. Em 27/12/2026, o solicitante pediu a implementação de C2 do [roteiro](execucao.md), sem ressalvas adicionais. Concluir [U01](usabilidade.md#prioridade-alta) com confirmação antes de descartar alterações ao fechar uma janela pelo botão ou por Esc. Permitir cancelar o descarte, manter a retomada do cadastro de cão de D42 e fechar sem confirmação após o sucesso.
 
+D44. Em 27/12/2026, o solicitante pediu a execução de C3 do [roteiro](execucao.md) para definir as regras de encerramento de séries de [U02](usabilidade.md#prioridade-alta). A [proposta](#encerramento-de-séries) aguarda decisão do solicitante. A implementação no produto fica para C4 a C7.
+
+## Encerramento de séries
+
+**Proposta de C3, pendente de aprovação.** Encerrar uma série de cada vez, seja de tarefa ou de tratamento. Incluir repetições diárias, semanais e por intervalo, com ou sem data final. Excluir tarefas e tratamentos de ocorrência única. Usar o identificador da série para distinguir cadastros com o mesmo nome. Antes de confirmar, mostrar família, cão, tarefa ou medicamento, frequência e efeito sobre as pendências. Cancelar deixa tudo como estava.
+
+| Decisão | Proposta | Motivo e consequência |
+|---|---|---|
+| Quem encerra | Quem criou a série ou um administrador da família, com vínculo ativo. | A pessoa que cadastrou pode interromper a repetição e a administração pode agir se ela sair. A atribuição de um cuidado por si só não dá esse poder. |
+| Quando cortar | Usar o instante do servidor ao aceitar o encerramento, após obter os bloqueios. Suspender as pendências com horário previsto igual ou posterior ao corte. | Evita depender do relógio do celular ou esperar até amanhã. Comparar instantes em UTC, independentemente do fuso exibido, da antecedência ou de um adiamento. Preservar o último dia original de D39. |
+| Pendências anteriores | Manter em Hoje, identificadas como parte de uma série encerrada. Permitir registrar a conclusão, inclusive pelo fluxo de revisão e reserva de dose. Desativar lembretes e adiamentos. | Preserva os atrasos do [plano](plano.md#2-experiência-e-fluxos). Se ninguém registrar a conclusão, a pendência continuará visível. |
+| Dose assumida | Bloquear o encerramento inteiro enquanto houver qualquer reserva na série, inclusive antes do corte. Mostrar quem assumiu e qual horário precisa de revisão. | Só quem assumiu pode confirmar o registro após o cuidado ou liberar a reserva. Se perder o acesso, será preciso recuperá-lo. Após resolver todas as reservas, pedir nova confirmação do encerramento. |
+
+Por exemplo, Ana encerra a série de Mel às 14h de São Paulo. A pendência das 08h continua visível e o lembrete que João adiou para as 15h fica cancelado. Pendências das 14h em diante saem da agenda. Se João já registrou a conclusão da tarefa prevista para as 16h, o histórico conserva o nome dele e o horário do registro. As séries de Lua e Bento e as de outra família seguem iguais.
+
+**Alternativas.** Permitir que qualquer responsável encerre amplia o efeito de um engano para todos os próximos horários. Restringir a ação à administração impede o próprio autor de corrigir uma repetição indevida. Retirar os atrasos da agenda pode ocultar cuidados ainda em aberto. Encerrar com uma reserva ativa exigiria manter uma exceção visível até a pessoa resolver a dose.
+
+### Concorrência e reenvio
+
+Ordenar as escritas pela [transação da família](../internal/familia/operacoes.go) e coordenar o encerramento com a [reposição](../internal/agenda/tarefas.go) pelo bloqueio da tarefa. Revalidar a autorização e o estado no servidor. Se a reposição estiver atrasada, gerar os horários devidos antes do corte na mesma transação para preservar os atrasos. Uma recusa por reserva ou conflito desfaz toda a operação. Após sucesso, guardar a autoria e o instante de corte, atualizar Hoje nos aparelhos e preservar o histórico. Encerrar não registra a realização de um cuidado.
+
+| Disputa | Se a outra operação gravar primeiro | Se o encerramento gravar primeiro |
+|---|---|---|
+| Conclusão ou confirmação de dose | Preservar a atividade, mesmo com horário previsto futuro. Reavaliar as demais reservas. | Recusar ações sobre horários suspensos. Para atrasos mantidos, exigir estado atualizado e as verificações usuais de versão e reserva. |
+| Assumir ou liberar dose | Uma reserva ativa impede encerrar. Uma liberação não registra administração e permite encerrar se não houver outra reserva. | Impedir assumir horários suspensos. Nunca liberar automaticamente. |
+| Adiamento | Preservar o registro do adiamento. O horário previsto continua determinando o corte. | Recusar o adiamento, mesmo para atrasos mantidos. |
+| Reposição ou reinício | Aplicar o corte também aos horários já gerados. | Revalidar a tarefa após o bloqueio, mesmo se ela entrou na lista de reposição antes do encerramento. Não criar novos horários. |
+
+Se dois responsáveis tentarem encerrar, vale o primeiro encerramento gravado. Informar o conflito ao segundo, sem alterar autoria nem corte. O reenvio idêntico e autorizado de qualquer ação já gravada recupera o resultado original sem reabrir a série. Reutilizar a chave com dados diferentes gera conflito. Orientar a atualizar Hoje quando uma ação antiga perder validade. Preservar a mesma resposta para série inexistente ou sem acesso.
+
+Na [fila](../internal/avisos/fila.go), verificar o encerramento ao enfileirar e antes de cada envio, inclusive nas novas tentativas. Cancelar os lembretes da série, inclusive os já enfileirados. Preservar avisos de conclusões registradas e lembretes de outras séries. Um envio já em curso pode chegar depois do encerramento.
+
 ## Política de fuso da família
 
 **Aprovada em B2 (D39).** A família começa em `America/Sao_Paulo`. Todos os membros ativos podem consultar o fuso. Só administradores ativos da própria família podem alterá-lo. O valor inicial independe do aparelho de quem cria a família. A restrição de edição segue o modelo dos convites, pois uma alteração pode mudar o dia e os horários exibidos para todos os responsáveis.

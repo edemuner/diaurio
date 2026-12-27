@@ -14,6 +14,7 @@ O agente examinou a interface, as regras do servidor e os testes da versão `232
 - [ ] **U02 · Permitir encerrar repetições**
   - **Código** · Uma tarefa ou tratamento sem fim definido [continua gerando horários](https://github.com/edemuner/diaurio/blob/23275cc/internal/agenda/tarefas.go#L131). Não há ação para encerrar a série.
   - **Aceite.** Confirmar o encerramento, suspender ocorrências e avisos futuros e manter o histórico. Resolver explicitamente qualquer dose já assumida.
+  - **Em definição.** A [proposta de C3](decisoes.md#encerramento-de-séries) aguarda decisão do solicitante. O [roteiro](execucao.md#c--rascunhos-agenda-e-medicamentos) distribui a implementação e os testes entre C4 e C7.
 
 - [ ] **U03 · Separar doses previstas de novos tratamentos**
   - **Chrome** · [Medicamento](https://github.com/edemuner/diaurio/blob/23275cc/internal/web/app.js#L289) abre sempre o cadastro de tratamento. Quem procura a dose do dia pode criar outro tratamento por engano.
