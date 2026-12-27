@@ -78,13 +78,17 @@ D42. Em 26/12/2026, o solicitante pediu a implementação de C1 do [roteiro](exe
 
 D43. Em 27/12/2026, o solicitante pediu a implementação de C2 do [roteiro](execucao.md), sem ressalvas adicionais. Concluir [U01](usabilidade.md#prioridade-alta) com confirmação antes de descartar alterações ao fechar uma janela pelo botão ou por Esc. Permitir cancelar o descarte, manter a retomada do cadastro de cão de D42 e fechar sem confirmação após o sucesso.
 
-D44. Em 27/12/2026, o solicitante pediu a execução de C3 do [roteiro](execucao.md) para definir as regras de encerramento de séries de [U02](usabilidade.md#prioridade-alta). A [proposta](#encerramento-de-séries) aguarda decisão do solicitante. A implementação no produto fica para C4 a C7.
+D44. Em 27/12/2026, o solicitante pediu a execução de C3 do [roteiro](execucao.md) para definir as regras de encerramento de séries de [U02](usabilidade.md#prioridade-alta). A proposta foi aprovada em D45.
+
+D45. Em 27/12/2026, o solicitante aprovou sem ressalvas as quatro [regras de encerramento de séries](#encerramento-de-séries) de C3. A decisão complementa D36 e preserva a política de fuso de D39. A implementação no produto fica para C4 a C7.
 
 ## Encerramento de séries
 
-**Proposta de C3, pendente de aprovação.** Encerrar uma série de cada vez, seja de tarefa ou de tratamento. Incluir repetições diárias, semanais e por intervalo, com ou sem data final. Excluir tarefas e tratamentos de ocorrência única. Usar o identificador da série para distinguir cadastros com o mesmo nome. Antes de confirmar, mostrar família, cão, tarefa ou medicamento, frequência e efeito sobre as pendências. Cancelar deixa tudo como estava.
+**Regras aprovadas em C3 (D45).** Uma série reúne as repetições de uma tarefa ou de um tratamento. Cada horário previsto é uma ocorrência. Concluir uma ocorrência registra aquele cuidado. Encerrar a série interrompe as repetições futuras e preserva o histórico.
 
-| Decisão | Proposta | Motivo e consequência |
+Encerrar uma série de cada vez. Incluir repetições diárias, semanais e por intervalo, com ou sem data final. Excluir tarefas e tratamentos de ocorrência única. Usar o identificador da série para distinguir cadastros com o mesmo nome. Antes de confirmar, mostrar família, cão, tarefa ou medicamento, frequência e efeito sobre as pendências. Cancelar deixa tudo como estava.
+
+| Decisão | Regra aprovada | Motivo e consequência |
 |---|---|---|
 | Quem encerra | Quem criou a série ou um administrador da família, com vínculo ativo. | A pessoa que cadastrou pode interromper a repetição e a administração pode agir se ela sair. A atribuição de um cuidado por si só não dá esse poder. |
 | Quando cortar | Usar o instante do servidor ao aceitar o encerramento, após obter os bloqueios. Suspender as pendências com horário previsto igual ou posterior ao corte. | Evita depender do relógio do celular ou esperar até amanhã. Comparar instantes em UTC, independentemente do fuso exibido, da antecedência ou de um adiamento. Preservar o último dia original de D39. |

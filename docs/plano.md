@@ -75,7 +75,7 @@ Cada tabela de negócio pertence a uma família. Usar UUID, chaves estrangeiras 
 | despesas, rateios | Família 1:N despesas com data local, centavos BRL, categoria e pagador. Despesas N:N cães via rateios em centavos cuja soma deve fechar na transação |
 | assinaturas, avisos | Membro 1:N dispositivos. Fila por ocorrência ou atividade, destinatário, canal e versão do evento, com prazo, tentativas e estado de envio |
 
-Guardar instantes em UTC e calcular hoje pelo fuso da família. Iniciar a família em `America/Sao_Paulo` conforme D39. Cada tarefa guarda o fuso da família no momento do agendamento. Usar esse fuso ao gerar novas ocorrências e interpretar a data final da série, mesmo após uma troca de fuso da família. Separar data civil de nascimento e despesa de instantes. Diferenciar horários fixos locais de intervalos decorridos. Alterações de recorrência afetam apenas o futuro pendente. Preservar o histórico de doses mesmo se a prescrição mudar.
+Guardar instantes em UTC e calcular hoje pelo fuso da família. Iniciar a família em `America/Sao_Paulo` conforme D39. Cada tarefa guarda o fuso da família no momento do agendamento. Usar esse fuso ao gerar novas ocorrências e interpretar a data final da série, mesmo após uma troca de fuso da família. Separar data civil de nascimento e despesa de instantes. Diferenciar horários fixos locais de intervalos decorridos. Alterações de recorrência afetam apenas o futuro pendente. Ao [encerrar uma série (D45)](decisoes.md#encerramento-de-séries), suspender as pendências previstas a partir do corte, inclusive. Manter os atrasos visíveis e interromper os lembretes de toda a série. Preservar o histórico de doses mesmo se a prescrição mudar.
 
 ## 5. Consistência, privacidade e operação
 

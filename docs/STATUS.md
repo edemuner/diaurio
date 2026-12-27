@@ -6,18 +6,18 @@ Atualizado em 27/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1 e C2 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. A [proposta de C3](decisoes.md#encerramento-de-séries) aguarda decisão do solicitante.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1 e C2 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). O próximo passo proposto é **C4 (U02)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
 ## C3 • Encerramento de séries
 
-Em 27/12/2026, a partir de `7289316`, preparamos a [proposta de C3](decisoes.md#encerramento-de-séries) conforme D44. Cerca de três minutos de análise, ensaio local e documentação. A ação de encerrar ainda não existe no aplicativo. Sem mudança de código, API ou banco do projeto.
+Em 27/12/2026, a partir de `7289316`, preparamos a proposta de C3 conforme D44. O solicitante aprovou as [quatro regras em D45](decisoes.md#encerramento-de-séries). Quem criou a série ou um administrador poderá encerrá-la com efeito imediato, desde que tenha vínculo ativo com a família. Atrasos continuarão visíveis sem lembretes. Qualquer dose assumida bloqueará o encerramento até que quem a assumiu confirme ou libere a reserva. Cerca de três minutos de análise, ensaio local e documentação. A ação de encerrar ainda não existe no aplicativo. Sem mudança de código, API ou banco do projeto.
 
 - Passou `go test -race -count=1 ./...` com PostgreSQL 17 descartável. Os [testes de integração](../migrations/familia_test.go) cobriram dois responsáveis, três cães, outra família, autoria, data local, concorrência e reenvio.
 - Em uma cópia temporária do [teste de avisos](../migrations/avisos_test.go), criamos uma tarefa diária e simulamos falha na entrega. Definimos apenas `tarefas.proxima` como nula e pedimos reposição 20 dias à frente. Os oito horários futuros permaneceram. Ana e João ainda viram o primeiro em Hoje. Bia, de outra família, não teve acesso. A fila repetiu o envio simulado e João conseguiu registrar a conclusão antecipada.
 - No [teste de medicamentos](../migrations/medicamentos_test.go), verificamos também que um tratamento com fim definido já tinha `proxima` nula e uma dose assumida. Esse campo indica se falta gerar horários. Para distinguir o encerramento explícito, será preciso registrar a decisão separadamente e conferir os horários já gerados e a fila.
-- Passaram os links locais e `git diff --check`. Os ensaios verificaram o comportamento de partida. Os testes do encerramento ficam para C4 a C7.
+- Passaram os links locais e `git diff --check`. A [execução 52183581975](https://github.com/edemuner/diaurio/actions/runs/52183581975) do GitHub Actions passou no commit `9204ffb` com `sh deploy/check.sh`. Os ensaios verificaram o comportamento de partida. Os testes do encerramento ficam para C4 a C7.
 
 ## C2 • Confirmação de descarte
 
@@ -110,7 +110,7 @@ Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir d
 
 ## Próximos itens de desenvolvimento
 
-**C3 (U02)** aguarda decisão sobre quem encerra, o instante de corte, os atrasos e as doses assumidas. A [proposta](decisoes.md#encerramento-de-séries) descreve os conflitos com conclusão, reserva, adiamento e reposição. Após a decisão, a próxima sessão do [roteiro](execucao.md) é **C4**, com migração e serviço de agenda sem rota pública.
+**C4 (U02)** é a próxima sessão do [roteiro](execucao.md). Aplicar [D45](decisoes.md#encerramento-de-séries) na migração e no serviço de agenda, sem rota pública. Verificar autorização, autoria, corte, reservas, reenvio, reposição concorrente e reinício.
 
 ### Tickets de usabilidade
 
