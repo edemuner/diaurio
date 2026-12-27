@@ -195,6 +195,12 @@ A agenda usa o fuso da família mesmo quando o celular está em outro fuso. **Um
 
 O servidor cria a primeira ocorrência mesmo se o início for distante. Gera as demais até oito dias à frente, repõe na inicialização e verifica a cada hora. Cada transação salva também o próximo instante a gerar. A unicidade por tarefa e horário protege o reprocessamento. Se a reposição falhar, consulte os logs de app e db. O [contrato HTTP](../api/openapi.yaml) descreve os campos de `GET /hoje`, `POST /tarefas` e `POST /ocorrencias`. Se a resposta se perder, repita o envio no mesmo formulário sem editar os dados.
 
+### Encerramento de séries em C4
+
+Faça uma [cópia coordenada do banco e das fotos](piloto.md) antes de atualizar. Com o Compose configurado, execute `docker compose up --build --wait`. Confira a versão 9 em `docker compose exec db psql -U diaurio -c 'TABLE goose_db_version'`. A [migração 009](../migrations/009_encerramento.sql) preserva todas as séries existentes. A reversão é bloqueada se já houver encerramentos. Para recuperar a versão anterior, restaure a cópia anterior em volumes separados com a imagem correspondente.
+
+O encerramento só está disponível no [serviço interno](../internal/agenda/encerramento.go). Para testar com dados fictícios, use `sh deploy/check.sh`. O [teste de integração](../migrations/encerramento_test.go) exercita o corte e o reinício. A consulta de Hoje e as ações sobre horários já gerados serão ajustadas em C5, a fila de avisos em C6 e a confirmação no aplicativo em C7.
+
 ## Etapa 6 • Medicamentos
 
 Preserve os volumes do banco e das fotos. Com COMPOSE_FILE definido, execute `docker compose up --build --wait` e reabra as abas antigas. A [migração 006](../migrations/006_medicamentos.sql) vincula os tratamentos à agenda e acrescenta a autoria da reserva e os dados da administração. O retorno à migração anterior é bloqueado se já houver tratamentos. Para recuperar o ambiente anterior, restaure a cópia coordenada do banco e das fotos em ambiente isolado e use a imagem correspondente.

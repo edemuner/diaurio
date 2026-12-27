@@ -22,10 +22,12 @@ var groupID = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{
 // Execute autoriza a escrita e coordena a chave de reenvio dos domínios da família.
 // A função só roda no primeiro envio e participa da mesma transação.
 func (s Service) Execute(ctx context.Context, user, group, key string, request any, write func(tx *sql.Tx, zone, operation string) error) (Result, error) {
-	return s.execute(ctx, user, group, key, request, false, write)
+	return s.ExecuteAuthorized(ctx, user, group, key, request, nil, write)
 }
 
-func (s Service) execute(ctx context.Context, user, group, key string, request any, adminOnly bool, write func(tx *sql.Tx, zone, operation string) error) (Result, error) {
+// ExecuteAuthorized verifica também a permissão específica da operação,
+// inclusive ao recuperar um resultado já gravado.
+func (s Service) ExecuteAuthorized(ctx context.Context, user, group, key string, request any, authorize func(tx *sql.Tx, admin bool) error, write func(tx *sql.Tx, zone, operation string) error) (Result, error) {
 	var result Result
 	if !keyPattern.MatchString(key) {
 		return result, validacao.New("chave", "chave_invalida", "Chave de reenvio inválida. Abra o formulário novamente.")
@@ -41,14 +43,21 @@ func (s Service) execute(ctx context.Context, user, group, key string, request a
 	// A revisão da família já é atualizada pelo gatilho de app.operacoes.
 	// Bloqueie a linha antes de ler o fuso para ordenar agendamentos e trocas.
 	var zone string
-	err = tx.QueryRowContext(ctx, `SELECT f.fuso FROM app.membros m JOIN app.familias f ON f.id=m.familia_id
- WHERE m.familia_id=$1 AND m.usuario_id=$2 AND m.ativo AND (NOT $3 OR m.administrador)
- FOR SHARE OF m FOR NO KEY UPDATE OF f`, group, user, adminOnly).Scan(&zone)
+	var admin bool
+	err = tx.QueryRowContext(ctx, `SELECT f.fuso,m.administrador FROM app.membros m JOIN app.familias f ON f.id=m.familia_id
+ WHERE m.familia_id=$1 AND m.usuario_id=$2 AND m.ativo
+ FOR SHARE OF m FOR NO KEY UPDATE OF f`, group, user).Scan(&zone, &admin)
 	if err == sql.ErrNoRows {
 		return result, Unavailable
 	}
 	if err != nil {
 		return result, err
+	}
+
+	if authorize != nil {
+		if err := authorize(tx, admin); err != nil {
+			return Result{}, err
+		}
 	}
 
 	// A unicidade espera o primeiro envio. Uma repetição já gravada dispensa novo alerta.

@@ -82,6 +82,8 @@ D44. Em 27/12/2026, o solicitante pediu a execução de C3 do [roteiro](execucao
 
 D45. Em 27/12/2026, o solicitante aprovou sem ressalvas as quatro [regras de encerramento de séries](#encerramento-de-séries) de C3. A decisão complementa D36 e preserva a política de fuso de D39. A implementação no produto fica para C4 a C7.
 
+D46. Em 27/12/2026, o solicitante autorizou implementar C4 do [roteiro](execucao.md) conforme D45. O escopo inclui a migração, o serviço interno da agenda e os testes de encerramento e reposição. O tratamento dos horários já gerados, a fila de avisos e o acesso por HTTP e pela interface ficam para C5 a C7.
+
 ## Encerramento de séries
 
 **Regras aprovadas em C3 (D45).** Uma série reúne as repetições de uma tarefa ou de um tratamento. Cada horário previsto é uma ocorrência. Concluir uma ocorrência registra aquele cuidado. Encerrar a série interrompe as repetições futuras e preserva o histórico.
@@ -130,6 +132,12 @@ Ao trocar de São Paulo para Manaus, uma tarefa diária das 08h de São Paulo ap
 | Avisos | Preservar antecedência, instantes já adiados e fila de envio, sem repetir avisos. Interpretar um novo adiamento no fuso atual da família. |
 
 **Alternativa avaliada.** Reprogramar as pendências futuras de horário fixo manteria as 08h no relógio de Manaus, deslocando o instante em uma hora. Seria preciso conciliar as ocorrências já geradas com as próximas, preservar intervalos e reservas e revisar adiamentos e avisos já enfileirados. Conservar o fuso de cada tarefa evita deslocar tratamentos em curso. Em contrapartida, a hora e até a data exibidas podem mudar. Por exemplo, a última dose prevista para 00h30 de 01/01 em São Paulo aparece às 23h30 de 31/12 em Manaus.
+
+## Detalhes de implementação de C4
+
+Em 27/12/2026, aplicamos D45 e D46 no [serviço da agenda](../internal/agenda/encerramento.go). A [migração 009](../migrations/009_encerramento.sql) guarda o corte em `tarefas.encerrada_em` e vincula `encerramento_id` à operação da mesma família, que identifica o autor. Usar apenas `proxima` nula confundiria encerramento com geração completa. Alterar `fim` perderia a última data original e a precisão do corte dentro do dia.
+
+A [transação da família](../internal/familia/operacoes.go) verifica a permissão específica antes de recuperar um reenvio. O serviço bloqueia a tarefa e, no primeiro envio, verifica se já houve encerramento e se há reserva. Se houver várias, informa a mais antiga com responsável, horário e identificador da ocorrência. Cada reserva precisa de resolução explícita. O servidor usa o mesmo corte com precisão de microssegundos para repor apenas os horários anteriores e gravar o encerramento. A reposição revalida a tarefa sob bloqueio. Os horários já gerados ficam no banco para preservar o histórico e aplicar as regras de leitura e ação em C5.
 
 ## Detalhes de implementação de C2
 

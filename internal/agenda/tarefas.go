@@ -12,7 +12,11 @@ import (
 	"github.com/edemuner/diaurio/internal/validacao"
 )
 
-type Service struct{ DB *sql.DB }
+type Service struct {
+	DB *sql.DB
+	// Clock permite simular o instante de corte após obter os bloqueios.
+	Clock func() time.Time
+}
 
 type Task struct {
 	Group  string `json:"familia"`
@@ -104,7 +108,12 @@ func (t Task) Schedule(ctx context.Context, tx *sql.Tx, zone, op string) error {
 	if err != nil {
 		return err
 	}
-	return generate(ctx, tx, id, now.Add(horizon))
+	until := now.Add(horizon)
+	// Mesmo uma tarefa distante ganha a primeira ocorrência no cadastro.
+	if start.After(until) {
+		until = start
+	}
+	return generate(ctx, tx, id, until)
 }
 
 // Restaura a hora original a cada data civil, inclusive após uma mudança de fuso.
@@ -130,14 +139,14 @@ func next(start, current time.Time, repeat string, hours int) time.Time {
 	}
 }
 
-// proxima aponta para o primeiro instante ainda não gerado. Mesmo uma tarefa
-// distante ganha a primeira ocorrência no cadastro.
+// proxima aponta para o primeiro instante ainda não gerado. Revalidar
+// sob bloqueio, pois a série pode ter sido encerrada após a seleção.
 func generate(ctx context.Context, tx *sql.Tx, id string, until time.Time) error {
 	var start, at time.Time
 	var zone, repeat, end string
 	var hours, lead int
 	err := tx.QueryRowContext(ctx, `SELECT inicio,proxima,fuso,repeticao,horas,coalesce(to_char(fim,'YYYY-MM-DD'),''),antecedencia
- FROM app.tarefas WHERE id=$1 AND proxima IS NOT NULL FOR UPDATE`, id).Scan(&start, &at, &zone, &repeat, &hours, &end, &lead)
+ FROM app.tarefas WHERE id=$1 AND encerrada_em IS NULL AND proxima IS NOT NULL FOR UPDATE`, id).Scan(&start, &at, &zone, &repeat, &hours, &end, &lead)
 	if err == sql.ErrNoRows {
 		return nil
 	}
@@ -150,7 +159,7 @@ func generate(ctx context.Context, tx *sql.Tx, id string, until time.Time) error
 	}
 	start, at = start.In(loc), at.In(loc)
 	var times []time.Time
-	for !at.IsZero() && (at.Equal(start) || !at.After(until)) {
+	for !at.IsZero() && !at.After(until) {
 		times = append(times, at)
 		at = next(start, at, repeat, hours)
 		if at.Year() > 9999 || end != "" && at.Format(time.DateOnly) > end {
@@ -177,7 +186,7 @@ func generate(ctx context.Context, tx *sql.Tx, id string, until time.Time) error
 
 func (s Service) Refill(ctx context.Context, now time.Time) error {
 	until := now.Add(horizon)
-	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM app.tarefas WHERE proxima <= $1 ORDER BY proxima`, until)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM app.tarefas WHERE encerrada_em IS NULL AND proxima <= $1 ORDER BY proxima`, until)
 	if err != nil {
 		return err
 	}

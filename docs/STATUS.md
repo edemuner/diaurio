@@ -6,9 +6,19 @@ Atualizado em 27/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1 e C2 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). O próximo passo proposto é **C4 (U02)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1 e C2 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). C4 implementou a gravação do encerramento e interrompeu a reposição das séries encerradas. O próximo passo proposto é **C5 (U02)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
+
+## C4 • Encerramento no serviço da agenda
+
+Em 27/12/2026, partimos de `dcf5f81` conforme [D45 e D46](decisoes.md#detalhes-de-implementação-de-c4). Cerca de sete minutos até a verificação local. A [migração 009](../migrations/009_encerramento.sql) e o [serviço da agenda](../internal/agenda/encerramento.go) registram corte e autoria e impedem novas repetições. O encerramento ainda não está disponível por HTTP ou na interface. U02 permanece aberto. Veja o [guia de atualização e recuperação](local.md#encerramento-de-séries-em-c4).
+
+- Os [testes de integração](../migrations/encerramento_test.go) verificaram criador, administrador, atribuição sem autoria, perda de acesso, isolamento, exclusão de ocorrências únicas e reenvio simultâneo e tardio. Na disputa entre dois responsáveis, apenas um encerramento atualizou a revisão.
+- Simulamos uma reposição atrasada até o horário exato de uma repetição diária às 23h30 de São Paulo. Foram gerados apenas os horários anteriores ao corte. Em uma série semanal, confirmamos no PostgreSQL que a reposição aguardou o bloqueio e deixou de gerar horários após o encerramento.
+- Em um tratamento por intervalo com fim definido, uma reserva atrasada e outra futura bloquearam o encerramento. João liberou a primeira e registrou a conclusão da segunda. O encerramento por Ana preservou a autoria da atividade e a data final.
+- Em banco descartável com dados fictícios da versão 008, a atualização preservou as séries. O SQL de reversão funcionou antes de haver encerramentos e foi bloqueado depois. Reiniciar o PostgreSQL e a aplicação preservou cortes, operações e quantidades de ocorrências.
+- Passaram três execuções seguidas do teste de encerramento com detector de corridas, `sh deploy/check.sh` com PostgreSQL 17, duas contas responsáveis, três cães, outra família, reinício e saúde 200, 503 e 200, além de `go vet ./...`, formatação Go, links locais e `git diff --check`.
 
 ## C3 • Encerramento de séries
 
@@ -110,7 +120,7 @@ Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir d
 
 ## Próximos itens de desenvolvimento
 
-**C4 (U02)** é a próxima sessão do [roteiro](execucao.md). Aplicar [D45](decisoes.md#encerramento-de-séries) na migração e no serviço de agenda, sem rota pública. Verificar autorização, autoria, corte, reservas, reenvio, reposição concorrente e reinício.
+**C5 (U02)** é a próxima sessão do [roteiro](execucao.md). Aplicar [D45](decisoes.md#encerramento-de-séries) aos horários já gerados. Tratar a listagem, os atrasos mantidos, as ações desatualizadas e as disputas com reserva e confirmação de dose. A fila fica para C6 e a rota e a interface para C7.
 
 ### Tickets de usabilidade
 

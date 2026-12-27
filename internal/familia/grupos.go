@@ -58,7 +58,13 @@ func (s Service) Create(ctx context.Context, user, name string) (string, error) 
 }
 
 func (s Service) ChangeZone(ctx context.Context, user string, change ZoneChange) (Result, error) {
-	return s.execute(ctx, user, change.Group, change.Key, change, true, func(tx *sql.Tx, zone, _ string) error {
+	authorize := func(_ *sql.Tx, admin bool) error {
+		if !admin {
+			return Unavailable
+		}
+		return nil
+	}
+	return s.ExecuteAuthorized(ctx, user, change.Group, change.Key, change, authorize, func(tx *sql.Tx, zone, _ string) error {
 		if !validZone(change.Zone) {
 			return validacao.New("fuso", "fuso_invalido", "Use um fuso horário válido, como America/Manaus.")
 		}
