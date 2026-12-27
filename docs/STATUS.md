@@ -6,7 +6,7 @@ Atualizado em 27/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5 e C1 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. O próximo passo proposto é **C3 (U02)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1 e C2 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. O próximo passo proposto é **C3 (U02)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
@@ -19,6 +19,7 @@ Em 27/12/2026, partimos de `94bd7fb` conforme [D43](decisoes.md). Cerca de cinco
 - No [teste da família](../tests/e2e/familia.cjs), conferimos seleção desfeita, erro de adiamento, notas da dose, fechamento após sucesso, falta de conexão, atualização remota e descarte de uma tarefa. Ajustamos o teste para localizar **Descartar** pelo papel de botão. Passaram também autoria, data local, concorrência, isolamento e exportação com dois responsáveis, três cães e outra família.
 - Passaram os testes de [acesso](../tests/e2e/acesso.cjs), [Configurações](../tests/e2e/configuracoes.cjs), [fuso](../tests/e2e/fuso.cjs) e [instalação](../tests/e2e/instalacao.cjs) com atualização do cache de 14 para 15. Em ensaio adicional no Chrome, verificamos janelas sem alterações, Esc durante o envio e a confirmação no cadastro e nas despesas a 320 × 680 nos dois temas. O axe-core não apontou violações nas regras verificadas.
 - Passaram `sh deploy/check.sh` com PostgreSQL 17, detector de corridas, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, sintaxe JavaScript, links locais e `git diff --check`. No Docker Desktop, atualizamos apenas a aplicação e conferimos o binário, a saúde, o HTML, o JavaScript e o service worker. O contêiner do banco foi preservado.
+- A [execução 52182092906](https://github.com/edemuner/diaurio/actions/runs/52182092906) do GitHub Actions passou no commit `0d52cb0` com `sh deploy/check.sh`. Os testes de navegador foram locais.
 
 ## C1 • Rascunhos de cadastro de cão
 
