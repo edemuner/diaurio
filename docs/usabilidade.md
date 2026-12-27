@@ -6,10 +6,10 @@ O agente examinou a interface, as regras do servidor e os testes da versão `232
 
 ## Prioridade alta
 
-- [ ] **U01 · Proteger rascunhos**
+- [x] **U01 · Proteger rascunhos**
   - **Chrome** · Começar o cadastro de um cão e salvar o passeio de outro [recria a tela](https://github.com/edemuner/diaurio/blob/23275cc/internal/web/app.js#L864) e apaga os campos sem aviso.
   - **Aceite.** Repetir a sequência. Preservar o preenchimento ou pedir confirmação antes de descartá-lo. Testar também ao fechar uma janela com alterações.
-  - **Parcial em 26/12/2026.** [C1](STATUS.md#c1--rascunhos-de-cadastro-de-cão) preserva o cadastro ao registrar um passeio e ao receber atualizações remotas. Falta a confirmação de descarte em C2.
+  - **Concluído em 27/12/2026.** [C1](STATUS.md#c1--rascunhos-de-cadastro-de-cão) preserva o cadastro ao registrar um passeio e ao receber atualizações remotas. [C2](STATUS.md#c2--confirmação-de-descarte) pede confirmação ao fechar pelo botão ou por Esc. É possível continuar editando, descartar ou guardar o cadastro de cão. O envio bem-sucedido fecha a janela diretamente.
 
 - [ ] **U02 · Permitir encerrar repetições**
   - **Código** · Uma tarefa ou tratamento sem fim definido [continua gerando horários](https://github.com/edemuner/diaurio/blob/23275cc/internal/agenda/tarefas.go#L131). Não há ação para encerrar a série.

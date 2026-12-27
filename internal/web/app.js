@@ -107,12 +107,55 @@ function describe(activity, today) {
   return date + ' às ' + activity.instante.slice(11, 16) + ' · ' + activity.autor + grams + dose
 }
 
+// Tarefas, atividades e despesas já abrem com alguns campos preenchidos.
+const initialValues = new WeakMap()
+const fieldValue = field => field.type === 'checkbox' ? field.checked : field.value
+const editableFields = 'input:not([type=hidden]), select, textarea'
+
+function rememberValues(form) {
+  for (const field of form.querySelectorAll(editableFields)) initialValues.set(field, fieldValue(field))
+}
+
+function hasChanges(form) {
+  return Array.from(form.querySelectorAll(editableFields)).some(field => {
+    const initial = initialValues.get(field) ?? (field.type === 'checkbox' ? false : '')
+    return field.validity.badInput || fieldValue(field) !== initial
+  })
+}
+
+function requestClose(dialog) {
+  if (main.hasAttribute('aria-busy')) return
+  const form = dialog.querySelector('form[method=post]')
+  if (!form || !hasChanges(form)) return dialog.close()
+
+  const prompt = clone('confirmClose').firstElementChild
+  const [resume, keep, discard] = prompt.querySelectorAll('button')
+  resume.onclick = () => prompt.close()
+  if (form.matches('[action="/caes"]')) {
+    prompt.querySelector('p').textContent = 'Você pode retomar o cadastro nesta aba. Se descartar, perderá o rascunho e a foto.'
+    keep.hidden = false
+    keep.onclick = () => {
+      dogDrafts.set(form.elements.familia.value, {user: snapshot.usuario, form})
+      prompt.close()
+      dialog.close()
+    }
+  }
+  discard.onclick = () => {
+    prompt.close()
+    dialog.close()
+  }
+  prompt.onclose = () => prompt.remove()
+  dialog.append(prompt)
+  prompt.showModal()
+}
+
 function panel(title) {
   const dialog = clone('panel').firstElementChild
   dialog.querySelector('h2').textContent = title
-  dialog.querySelector('button').onclick = () => dialog.close()
+  dialog.querySelector('button').onclick = () => requestClose(dialog)
   dialog.oncancel = event => {
-    if (main.hasAttribute('aria-busy')) event.preventDefault()
+    event.preventDefault()
+    requestClose(dialog)
   }
   dialog.onclose = () => {
     dialog.remove()
@@ -204,6 +247,7 @@ function activityPanel(group, dog, kind = 'refeicao') {
   }
   type.onchange = update
   update()
+  rememberValues(form)
 
   function warn(error) {
     const lines = [error.message]
@@ -343,6 +387,7 @@ function newTask(group, patient) {
     for (const input of [fields.horas, fields.fim]) input.closest('label').hidden = input.disabled
   }
   fields.repeticao.onchange()
+  rememberValues(form)
 }
 
 function taskAction(group, item, title, action) {
@@ -523,6 +568,7 @@ function newExpense(group) {
     choices.append(label)
   }
   choices.onchange = () => clearError(form)
+  rememberValues(form)
 }
 
 async function expensesPanel(group) {
@@ -645,9 +691,8 @@ function newDog(group, confirmation) {
   if (!draft) {
     form.elements.familia.value = group.id
     form.elements.chave.value = key()
-    const user = snapshot.usuario
-    form.addEventListener('input', () => dogDrafts.set(group.id, {user, form}), {once: true})
   } else {
+    dogDrafts.delete(group.id)
     clearError(form)
     form.querySelector('button').disabled = false
   }
@@ -876,7 +921,6 @@ async function submit(form, submitter) {
     case '/familias':
       return home('Família criada.', button.hasAttribute('data-register-dog') && result.familia)
     case '/caes':
-      dogDrafts.delete(data.get('familia'))
       return home('Cão cadastrado.')
     case '/despesas':
       return home('Despesa registrada em ' + monthName(data.get('data').slice(0, 7)) + '.')
@@ -1084,7 +1128,7 @@ function connection(lost) {
       place.prepend(warning)
     }
   }
-  for (const button of document.querySelectorAll('#content button:not([data-home], dialog header button), form[action="/sair"] button, #zones button, #push')) {
+  for (const button of document.querySelectorAll('#content button:not([data-home], dialog header button, .confirm-close button), form[action="/sair"] button, #zones button, #push')) {
     button.disabled = lost
   }
 }

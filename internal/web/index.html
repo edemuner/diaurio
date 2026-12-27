@@ -75,6 +75,8 @@ dialog{border:none;border-radius:1rem;box-sizing:border-box;width:min(30rem,95%)
 dialog::backdrop{background:#071e1bc2}
 dialog header{gap:.4rem;margin-bottom:.8rem}
 dialog header button{font-size:.9rem;flex:none}
+.confirm-close .actions{display:grid;margin-bottom:0}
+.confirm-close .discard{color:var(--error);border-color:currentColor}
 .entries{list-style:none;padding:0}
 .entries span{display:block;white-space:pre-wrap;margin-top:.3rem}
 .choice label{margin:0}
@@ -209,7 +211,7 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 <template id="newDog">
 <form action="/caes" method="post" enctype="multipart/form-data">
 <input type="hidden" name="familia"><input type="hidden" name="chave">
-<small>Se fechar, toque em Cadastrar cão para continuar nesta aba. Sair ou recarregar a página apaga o rascunho.</small>
+<small>Ao fechar, escolha Guardar rascunho para continuar nesta aba. Sair ou recarregar a página apaga o rascunho.</small>
 <label>Nome do cão<input name="nome" required maxlength="50"></label>
 <label>Foto (JPEG ou PNG, até 5 MiB e 16 MP)<input type="file" name="foto" accept="image/jpeg,image/png"></label>
 <label>Raça<input name="raca"></label>
@@ -248,6 +250,17 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 <dialog aria-labelledby="panel-title">
 <header><h2 id="panel-title" tabindex="-1"></h2>
 <button type="button" class="secondary">Fechar</button></header>
+</dialog>
+</template>
+<template id="confirmClose">
+<dialog class="confirm-close" role="alertdialog" aria-labelledby="close-title" aria-describedby="close-description">
+<h2 id="close-title">Fechar sem salvar?</h2>
+<p id="close-description">Se descartar, você perderá as alterações deste formulário.</p>
+<div class="actions">
+<button type="button" autofocus>Continuar editando</button>
+<button type="button" class="secondary" hidden>Guardar rascunho</button>
+<button type="button" class="secondary discard">Descartar</button>
+</div>
 </dialog>
 </template>
 <template id="expense">

@@ -1,14 +1,24 @@
 # Estado do DiÁUrio
 
-Atualizado em 26/12/2026.
+Atualizado em 27/12/2026.
 
 **Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2 e 3 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5 e C1 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. O próximo passo proposto é **C2 (U01)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5 e C1 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. O próximo passo proposto é **C3 (U02)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
+
+## C2 • Confirmação de descarte
+
+Em 27/12/2026, partimos de `94bd7fb` conforme [D43](decisoes.md). Cerca de cinco minutos até a verificação local. Sem alteração da API ou do banco. Veja o [guia local](local.md#fechar-uma-janela-em-edição).
+
+- Na [PWA](../internal/web/app.js), **Fechar** e Esc pedem confirmação quando há alterações. **Continuar editando** ou Esc na confirmação preserva o formulário. **Descartar** fecha a janela. Para retomar o cadastro de cão depois de um passeio, escolha **Guardar rascunho**. A guarda era automática em C1.
+- No [teste de cães](../tests/e2e/caes.cjs), uma foto sozinha acionou a confirmação. Conferimos o foco, o descarte de um cadastro retomado, a troca da chave após descarte, a retomada por família, o passeio de outro responsável, o reenvio após perda da resposta e a perda de sessão com a confirmação aberta.
+- No [teste da família](../tests/e2e/familia.cjs), conferimos seleção desfeita, erro de adiamento, notas da dose, fechamento após sucesso, falta de conexão, atualização remota e descarte de uma tarefa. Ajustamos o teste para localizar **Descartar** pelo papel de botão. Passaram também autoria, data local, concorrência, isolamento e exportação com dois responsáveis, três cães e outra família.
+- Passaram os testes de [acesso](../tests/e2e/acesso.cjs), [Configurações](../tests/e2e/configuracoes.cjs), [fuso](../tests/e2e/fuso.cjs) e [instalação](../tests/e2e/instalacao.cjs) com atualização do cache de 14 para 15. Em ensaio adicional no Chrome, verificamos janelas sem alterações, Esc durante o envio e a confirmação no cadastro e nas despesas a 320 × 680 nos dois temas. O axe-core não apontou violações nas regras verificadas.
+- Passaram `sh deploy/check.sh` com PostgreSQL 17, detector de corridas, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, sintaxe JavaScript, links locais e `git diff --check`. No Docker Desktop, atualizamos apenas a aplicação e conferimos o binário, a saúde, o HTML, o JavaScript e o service worker. O contêiner do banco foi preservado.
 
 ## C1 • Rascunhos de cadastro de cão
 
@@ -90,15 +100,15 @@ Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir d
 
 ## Próximos itens de desenvolvimento
 
-**C2 (U01)** é a próxima sessão do [roteiro](execucao.md). Tratar a confirmação de descarte ao fechar janelas alteradas pelo botão ou por Esc. Verificar o cancelamento, o descarte confirmado e o fechamento após sucesso. Manter a opção de retomar o cadastro de cão de C1.
+**C3 (U02)** é a próxima sessão do [roteiro](execucao.md). Definir com o solicitante quem pode encerrar uma série, o instante de corte e o tratamento das pendências vencidas e das doses assumidas. Descrever conflitos com conclusão, adiamento e reposição antes da implementação.
 
 ### Tickets de usabilidade
 
-Após D35, a fila inclui os 15 tickets da [revisão de 18/12](usabilidade.md). U01 está parcialmente implementado e aguarda C2. Os demais continuam abertos.
+Dos 15 tickets da [revisão de 18/12](usabilidade.md), U01 foi concluído em C1 e C2. Restam 14 tickets abertos.
 
 | Tickets | Tipo | Total |
 |---|---|---|
-| [U01 a U06](usabilidade.md#prioridade-alta) | Melhoria de prioridade alta | 6 |
+| [U02 a U06](usabilidade.md#prioridade-alta) | Melhoria de prioridade alta | 5 |
 | [U07 a U13](usabilidade.md#prioridade-média) | Melhoria de prioridade média | 7 |
 | [H01 e H02](usabilidade.md#validação-com-usuários) | Validação com usuários | 2 |
 

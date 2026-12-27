@@ -76,6 +76,8 @@ D41. Em 26/12/2026, o solicitante autorizou B4 e B5 do [roteiro](execucao.md), c
 
 D42. Em 26/12/2026, o solicitante pediu a implementação de C1 do [roteiro](execucao.md), sem ressalvas adicionais. Preservar o cadastro de cão em edição ao registrar um passeio e ao receber atualizações de Hoje. Proteger os dados ao perder a sessão ou trocar de conta. A confirmação de descarte das janelas continua em C2, segunda parte de [U01](usabilidade.md#prioridade-alta).
 
+D43. Em 27/12/2026, o solicitante pediu a implementação de C2 do [roteiro](execucao.md), sem ressalvas adicionais. Concluir [U01](usabilidade.md#prioridade-alta) com confirmação antes de descartar alterações ao fechar uma janela pelo botão ou por Esc. Permitir cancelar o descarte, manter a retomada do cadastro de cão de D42 e fechar sem confirmação após o sucesso.
+
 ## Política de fuso da família
 
 **Aprovada em B2 (D39).** A família começa em `America/Sao_Paulo`. Todos os membros ativos podem consultar o fuso. Só administradores ativos da própria família podem alterá-lo. O valor inicial independe do aparelho de quem cria a família. A restrição de edição segue o modelo dos convites, pois uma alteração pode mudar o dia e os horários exibidos para todos os responsáveis.
@@ -92,6 +94,10 @@ Ao trocar de São Paulo para Manaus, uma tarefa diária das 08h de São Paulo ap
 | Avisos | Preservar antecedência, instantes já adiados e fila de envio, sem repetir avisos. Interpretar um novo adiamento no fuso atual da família. |
 
 **Alternativa avaliada.** Reprogramar as pendências futuras de horário fixo manteria as 08h no relógio de Manaus, deslocando o instante em uma hora. Seria preciso conciliar as ocorrências já geradas com as próximas, preservar intervalos e reservas e revisar adiamentos e avisos já enfileirados. Conservar o fuso de cada tarefa evita deslocar tratamentos em curso. Em contrapartida, a hora e até a data exibidas podem mudar. Por exemplo, a última dose prevista para 00h30 de 01/01 em São Paulo aparece às 23h30 de 31/12 em Manaus.
+
+## Detalhes de implementação de C2
+
+Em 27/12/2026, conforme D43, a [PWA](../internal/web/app.js) passou a comparar os valores atuais com os iniciais ao pedir o fechamento. Marcar o formulário na primeira edição também exigiria confirmação depois de desfazer todas as mudanças. A confirmação mantém o formulário aberto, inclusive sem conexão. No cadastro de cão, **Guardar rascunho** substitui a guarda automática ao fechar de C1. Assim a pessoa pode interromper o cadastro ou descartá-lo de propósito. Mantêm-se o isolamento por conta e família e os limites da memória da aba.
 
 ## Detalhes de implementação de C1
 

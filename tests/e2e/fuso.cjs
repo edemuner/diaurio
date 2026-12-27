@@ -96,6 +96,7 @@ async function test() {
     await dialog.getByRole('alert').filter({ hasText: 'O fuso da família mudou' }).waitFor()
     assert.equal(await dialog.getByLabel('Tarefa').inputValue(), 'Rascunho')
     await button(dialog, 'Fechar').click()
+    await button(joao.getByRole('alertdialog'), 'Descartar').click()
 
     const end = hoje.split('-').reverse().join('/')
     const localTime = new Intl.DateTimeFormat('pt-BR', { timeZone: manaus, timeStyle: 'short' }).format(activity)

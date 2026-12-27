@@ -139,6 +139,12 @@ No perfil, escolha uma imagem inválida e confira se **Cadastrar cão** permanec
 
 O navegador orienta sobre campos obrigatórios, formato de e-mail, datas e tamanho da foto. A validação no servidor continua valendo.
 
+### Fechar uma janela em edição
+
+Depois de alterar um formulário, toque em **Fechar** ou pressione Esc. Na confirmação, **Continuar editando** ou Esc devolve o foco à janela com os dados e os erros de validação preservados. **Descartar** fecha a janela e apaga o preenchimento local. Essa escolha não desfaz um envio que o servidor já recebeu. Se a resposta se perdeu, confira o registro antes de tentar novamente.
+
+A confirmação também funciona sem conexão. A janela fecha direto se você voltar aos valores iniciais ou se o envio for bem-sucedido. Durante o envio, aguarde a resposta. Consultar o histórico ou mudar o mês em **Ver gastos** dispensa a confirmação.
+
 ## Cães e Hoje
 
 Ao subir a nova imagem, a migração 003 cria os perfis e pesagens. O Compose monta o volume privado `fotos` em `/fotos`. Preserve esse volume junto com `dados` ao copiar ou restaurar a instalação. Pause as escritas durante a cópia e restaure os dois volumes do mesmo instante antes de iniciar a aplicação. O comando `docker compose down -v` apaga ambos.
@@ -151,9 +157,9 @@ Ao subir a nova imagem, a migração 003 cria os perfis e pesagens. O Compose mo
 
 Confira a família no título da janela. A [API](../api/openapi.yaml) devolve o identificador em `familia` com `ok: true` ao criar o grupo ou aceitar o convite. O aplicativo usa esse identificador para abrir o cadastro na família escolhida.
 
-Para interromper o cadastro e registrar um passeio, use **Fechar** ou Esc. Depois, toque em **Cadastrar cão** na mesma família e na mesma aba. O aplicativo confere o acesso e recupera os campos e a foto. Se outra pessoa registrar um cuidado durante o preenchimento, feche a janela para conferir a atualização e retome o cadastro da mesma forma.
+Para interromper o cadastro, use **Fechar** ou Esc e escolha **Guardar rascunho**. Registre o passeio e toque em **Cadastrar cão** na mesma família e na mesma aba. O aplicativo confere o acesso e recupera os campos e a foto. Se outra pessoa registrar um cuidado durante o preenchimento, guarde o rascunho para conferir a atualização e retome o cadastro da mesma forma.
 
-Cada família pode ter um rascunho por aba. Salvar o cão ou perder o acesso à família apaga esse rascunho. Sair, perder a sessão, trocar de conta, recarregar ou fechar a aba apaga todos os rascunhos da aba. Se a resposta de um envio se perder, confira Hoje antes de repetir. O [teste no Chrome](../tests/e2e/caes.cjs) verifica o reenvio com os mesmos dados e a mesma chave.
+Cada família pode ter um rascunho por aba. Salvar o cão, escolher **Descartar** ou perder o acesso à família apaga esse rascunho. Sair, perder a sessão, trocar de conta, recarregar ou fechar a aba apaga todos os rascunhos da aba. Se a resposta de um envio se perder, confira Hoje antes de repetir. O [teste no Chrome](../tests/e2e/caes.cjs) verifica o reenvio com os mesmos dados e a mesma chave.
 
 Só o nome do cão é obrigatório. Fotos JPEG ou PNG de até 5 MiB e 16 megapixels são convertidas para JPEG sem metadados. Em **Ver perfil**, confira as informações compartilhadas. Em **Registrar peso**, informe kg com até três casas decimais e uma data entre o nascimento, se conhecido, e hoje no fuso da família. O cartão mostra a medição de data mais recente. Na mesma data prevalece a última inserção. No segundo aparelho, toque em **DiÁUrio** para consultar Hoje novamente.
 
@@ -166,7 +172,7 @@ Com COMPOSE_FILE definido, execute `docker compose up --build --wait` e reabra a
 1. Na conta de Ana, em Hoje, escolha **Registrar para vários**. A opção aparece a partir do segundo cão. Confira a seleção, o último registro exibido e a porção de cada cão em gramas inteiras. Experimente 100 g para Mel, 120 g para Lua e 135 g para Bento. As notas opcionais valem para todo o lote. Toque em **Registrar agora**.
 2. Na conta de João, toque em **DiÁUrio** para atualizar Hoje. Confira a hora, Ana e a porção nos três cartões. No cartão de Mel, toque em **Passeio** e **Registrar agora**. Para passear com vários cães, escolha **Registrar para vários**, mude **Atividade** para **Passeio** e desmarque quem ficou em casa.
 3. Abra **Histórico** no cartão de Mel em qualquer conta. Cada abertura consulta o servidor. Os registros aparecem do mais recente ao mais antigo, em páginas de 20. Confira o passeio de João, a refeição de Ana e as notas. Hoje mostra o último registro de cada tipo, com a data quando for de outro dia. A hora é a do registro no servidor, exibida no fuso da família.
-4. Tente registrar outra refeição para Mel em até 30 minutos. O aviso mostra quem registrou, quando e quantos gramas. O lote inteiro fica sem gravação. Para cancelar, toque em **Fechar**. Se for outra refeição, marque a confirmação e envie novamente. Uma refeição mais recente exige nova revisão. A janela atravessa a meia-noite. Passeios independentes não têm esse alerta.
+4. Tente registrar outra refeição para Mel em até 30 minutos. O aviso mostra quem registrou, quando e quantos gramas. O lote inteiro fica sem gravação. Para cancelar, toque em **Fechar** e depois em **Descartar**. Se for outra refeição, marque a confirmação e envie novamente. Uma refeição mais recente exige nova revisão. A janela atravessa a meia-noite. Passeios independentes não têm esse alerta.
 5. Se a resposta se perder, confira o histórico no outro aparelho ou repita o envio sem alterar nem fechar o formulário. A mesma chave e os mesmos dados recuperam o resultado. Fechar o formulário e abrir outro cria uma nova chave. Não há fila offline.
 
 O registro indica o que o responsável informou no sistema. Ele não comprova que o cuidado aconteceu. Hoje consulta as alterações do outro aparelho automaticamente.

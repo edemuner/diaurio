@@ -126,6 +126,20 @@ async function routine(ana, joao, bia, group) {
   const meals = [100, 120, 135]
   await ana.getByText('Registrar para vários').click()
   const form = open(ana).locator('form')
+  const selection = form.getByRole('checkbox', {name: 'Mel'})
+  const prompt = ana.getByRole('alertdialog')
+  await selection.uncheck()
+  await close(ana)
+  await prompt.waitFor()
+  await audit(ana)
+  assert.equal(await prompt.getByText('Guardar rascunho').isVisible(), false)
+  await prompt.getByText('Continuar editando').click()
+  assert.equal(await selection.isChecked(), false)
+  // Voltar à seleção inicial dispensa a confirmação.
+  await selection.check()
+  await ana.keyboard.press('Escape')
+  await open(ana).waitFor({state: 'hidden'})
+  await ana.getByText('Registrar para vários').click()
   for (const [i, dog] of group.caes.entries()) {
     await form.getByLabel('Porção de ' + dog.nome).fill(String(i ? meals[i] : 0))
   }
@@ -145,6 +159,7 @@ async function routine(ana, joao, bia, group) {
   const [retry] = await Promise.all([ana.waitForResponse(base + '/atividades'), save(ana)])
   assert.deepEqual(await retry.json(), lost)
   await ana.getByText('Refeição registrada.').waitFor()
+  assert.equal(await ana.locator('dialog[open]').count(), 0)
   // O segundo contexto recebe o evento SSE sem recarregar a página.
   for (const [i, grams] of meals.entries()) {
     await card(joao, i).getByText('Ana · ' + grams + ' g').waitFor()
@@ -233,6 +248,9 @@ async function agenda(ana, joao, bia, group) {
   await row(ana).getByText('Adiar aviso').click()
   await form.getByLabel('Novo aviso').fill(day(-1) + 'T08:00')
   await form.getByText('Salvar aviso').click()
+  await checkField(ana, form, 'aviso', 'Escolha um horário futuro')
+  await ana.keyboard.press('Escape')
+  await ana.getByRole('alertdialog').getByText('Continuar editando').click()
   await checkField(ana, form, 'aviso', 'Escolha um horário futuro')
   await form.getByLabel('Novo aviso').fill(day(1) + 'T09:20')
   await form.getByText('Salvar aviso').click()
@@ -325,6 +343,9 @@ async function medication(ana, joao, bia, group) {
   await refresh(winner)
   await review(winner)
   await dialog(winner).getByLabel('Notas').fill('Registro de teste')
+  await dialog(winner).getByText('Fechar').click()
+  await winner.getByRole('alertdialog').getByText('Continuar editando').click()
+  assert.equal(await dialog(winner).getByLabel('Notas').inputValue(), 'Registro de teste')
   let saved
   await winner.route('**/doses', async route => {
     const response = await route.fetch()
@@ -435,8 +456,14 @@ async function pwa(ana, joao) {
   assert.deepEqual(paths, ['/', '/app.js', '/icone-192.png', '/icone-512.png', '/manifest.webmanifest'])
   await joao.getByText('Nova tarefa').click()
   const dialog = joao.getByRole('dialog')
+  const prompt = joao.getByRole('alertdialog')
   await dialog.getByLabel('Tarefa').fill('Rascunho')
+  await joao.keyboard.press('Escape')
+  await prompt.waitFor()
+  await audit(joao)
   await joao.context().setOffline(true)
+  await joao.locator('dialog .offline').waitFor()
+  await prompt.getByText('Continuar editando').click()
   await dialog.getByText(/Sem conexão/).waitFor()
   assert.ok(await dialog.getByText('Salvar tarefa').isDisabled())
   await ana.getByText('Nova tarefa').click()
@@ -447,6 +474,7 @@ async function pwa(ana, joao) {
   await dialog.getByText(/Hoje mudou/).waitFor()
   assert.equal(await dialog.getByLabel('Tarefa').inputValue(), 'Rascunho')
   await dialog.getByText('Fechar').click()
+  await prompt.getByRole('button', { name: 'Descartar' }).click()
   await joao.getByText(/Atualização remota/).waitFor()
   assert.equal(await joao.getByText(/Rascunho/).count(), 0)
   const tab = await joao.context().newPage()
