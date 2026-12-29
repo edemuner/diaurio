@@ -203,11 +203,17 @@ O encerramento só está disponível no [serviço interno](../internal/agenda/en
 
 ### Horários já gerados em C5
 
-C5 usa a migração 009. No [contrato HTTP](../api/openapi.yaml), `GET /hoje` informa `encerrada_em` no fuso da família para as ocorrências de uma série encerrada. A agenda conserva as conclusões do dia e as pendências previstas antes do corte. Nessa série, `aviso` e `adiado` guardam o histórico do aviso. O servidor recusa novos adiamentos. **A fila de envio ainda pode entregar lembretes** até o ajuste de C6.
+C5 usa a migração 009. No [contrato HTTP](../api/openapi.yaml), `GET /hoje` informa `encerrada_em` no fuso da família para as ocorrências de uma série encerrada. A agenda conserva as conclusões do dia e as pendências previstas antes do corte. Nessa série, `aviso` e `adiado` guardam o histórico do aviso. O servidor recusa novos adiamentos.
 
 Se uma ação usar a versão anterior ao encerramento, atualize Hoje. Para um atraso mantido, use a versão atual para concluir a tarefa ou consulte novamente `GET /doses` e siga o fluxo de reserva. Uma pendência suspensa retorna 409 com `serie_encerrada` ao tentar revisá-la ou alterá-la. Se a resposta de uma gravação se perder, reenvie os mesmos dados com a mesma chave para recuperar o resultado original.
 
 Execute `sh deploy/check.sh` para reproduzir o [teste de corte](../migrations/corte_test.go) com horários já gerados. Ele simula o encerramento pelo serviço interno e verifica as consultas, os conflitos e os reenvios nas rotas existentes.
+
+### Lembretes de séries encerradas em C6
+
+Com a migração 009 já aplicada, atualize a aplicação com `docker compose up --build --wait`. Ao encerrar uma série de tarefa ou tratamento, a [fila](../internal/avisos/fila.go) deixa de criar lembretes para todos os horários, inclusive atrasos com aviso adiado. Lembretes pendentes passam a `cancelado` na próxima tentativa. Um envio já em curso pode chegar após o encerramento. Confira Hoje antes de agir.
+
+Para verificar sem enviar notificações reais, execute `sh deploy/check.sh`. O [teste de avisos](../migrations/avisos_test.go) simula uma falha temporária e encerra uma de duas séries iguais pelo serviço interno. Só o lembrete da outra série e o aviso da conclusão registrada devem sair após o corte.
 
 ## Etapa 6 • Medicamentos
 
@@ -286,7 +292,7 @@ A chave privada usa 32 bytes em base64url sem preenchimento. O servidor deriva a
 
 O [fluxo SSE](../internal/web/eventos.go) envia apenas `atualizar`. O cliente consulta Hoje ao receber o evento, ao voltar ao primeiro plano, na reconexão e a cada 30 segundos com a página visível. Em caso de desconexão, volta a verificar em quatro segundos. Para atualizar manualmente, toque em **DiÁUrio**. Isso preserva os rascunhos de cadastro de cão e pode descartar outras edições.
 
-A [fila](../internal/avisos/fila.go) verifica os lembretes a cada dez segundos e grava as conclusões na transação da atividade. Um aviso vale 15 minutos. A cada tentativa, a fila confere a sessão e o vínculo ativo. Para lembretes, também confere o horário, a atribuição e a ausência de conclusão. Uma reserva dura um minuto. Falhas de rede, HTTP 408, 429 e 5xx admitem até cinco tentativas no total. HTTP 404 ou 410 do provedor remove a assinatura. Os registros de fila são limpos um dia depois do vencimento.
+A [fila](../internal/avisos/fila.go) verifica os lembretes a cada dez segundos e grava as conclusões na transação da atividade. Um aviso vale 15 minutos. A cada tentativa, a fila confere a sessão e o vínculo ativo. Para lembretes, também confere o horário, a atribuição, a ausência de conclusão e se a série continua aberta. Uma reserva dura um minuto. Falhas de rede, HTTP 408, 429 e 5xx admitem até cinco tentativas no total. HTTP 404 ou 410 do provedor remove a assinatura. Os registros de fila são limpos um dia depois do vencimento.
 
 ```sh
 docker compose logs --tail 100 app

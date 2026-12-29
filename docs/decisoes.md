@@ -86,6 +86,8 @@ D46. Em 27/12/2026, o solicitante autorizou implementar C4 do [roteiro](execucao
 
 D47. Em 29/12/2026, o solicitante autorizou implementar C5 do [roteiro](execucao.md) conforme D45, sem ressalvas adicionais. Aplicar o corte aos horários já gerados na consulta e nas ações de tarefas e doses. Verificar atrasos, histórico, reenvios e disputas com reserva e confirmação. A fila de avisos fica para C6 e a operação de encerramento por HTTP e na interface para C7.
 
+D48. Em 29/12/2026, o solicitante autorizou implementar C6 do [roteiro](execucao.md) conforme D45, sem ressalvas adicionais. Verificar o encerramento ao enfileirar lembretes e antes de cada envio, inclusive nas novas tentativas. Testar o cancelamento de lembretes já na fila e adiados, preservando os avisos de conclusão e os lembretes de outras séries. A rota e a interface de encerramento ficam para C7.
+
 ## Encerramento de séries
 
 **Regras aprovadas em C3 (D45).** Uma série reúne as repetições de uma tarefa ou de um tratamento. Cada horário previsto é uma ocorrência. Concluir uma ocorrência registra aquele cuidado. Encerrar a série interrompe as repetições futuras e preserva o histórico.
@@ -146,6 +148,12 @@ A [transação da família](../internal/familia/operacoes.go) verifica a permiss
 Em 29/12/2026, aplicamos D45 e D47 na [leitura compartilhada da agenda](../internal/agenda/ocorrencias.go). Hoje filtra as pendências pelo instante previsto. A revisão individual e as ações sob bloqueio conferem o mesmo corte. A conclusão tem precedência para preservar o histórico e a autoria de registros antecipados.
 
 Como cada série pode ser encerrada uma única vez, a versão informada ao cliente e conferida na escrita soma um à versão da ocorrência quando há encerramento. Isso invalida formulários antigos sem atualizar em lote as linhas da série. A [transação da família](../internal/familia/operacoes.go) continua recuperando reenvios autorizados antes de validar uma nova ação. O [contrato HTTP](../api/openapi.yaml) mantém os dados do aviso como histórico e identifica o corte por `encerrada_em`.
+
+## Detalhes de implementação de C6
+
+Em 29/12/2026, aplicamos D45 e D48 na [fila de avisos](../internal/avisos/fila.go). A fila exige `tarefas.encerrada_em` nula para criar um lembrete e volta a conferir a série antes de cada envio. Comparar o horário previsto com o corte deixaria passar lembretes de atrasos. Conferir só na criação deixaria passar novas tentativas de avisos antigos.
+
+O processamento marca o lembrete pendente como cancelado quando chega a vez dele. A fila preserva os avisos de conclusão porque eles se vinculam à operação que registrou a atividade. Um envio já em curso pode chegar após o encerramento.
 
 ## Detalhes de implementação de C2
 

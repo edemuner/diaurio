@@ -38,6 +38,7 @@ func (q Queue) Process(ctx context.Context) error {
  JOIN app.sessoes l ON l.usuario_id=m.usuario_id AND l.expira>now()
  JOIN app.assinaturas s ON s.sessao=l.token_hash
  WHERE o.aviso BETWEEN now()-interval '15 minutes' AND now()
+ AND t.encerrada_em IS NULL
  AND (t.responsavel IS NULL OR t.responsavel=m.usuario_id)
  AND NOT EXISTS (SELECT FROM app.atividades a WHERE a.ocorrencia_id=o.id)
  ON CONFLICT DO NOTHING`)
@@ -81,6 +82,7 @@ func (q Queue) next(ctx context.Context) (bool, error) {
  WHERE v.id=$1 AND v.expira>now() AND (v.operacao IS NOT NULL OR EXISTS(
  SELECT FROM app.ocorrencias o JOIN app.tarefas t ON t.id=o.tarefa_id
  WHERE o.id=v.ocorrencia AND o.familia_id=v.familia_id AND o.aviso=v.previsto
+ AND t.encerrada_em IS NULL
  AND (t.responsavel IS NULL OR t.responsavel=m.usuario_id)
  AND NOT EXISTS (SELECT FROM app.atividades a WHERE a.ocorrencia_id=o.id)))`, d.ID).
 		Scan(&s.Endpoint, &s.Keys.P256dh, &s.Keys.Auth, &d.Kind, &d.TTL, &delay)

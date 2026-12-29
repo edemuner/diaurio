@@ -65,7 +65,7 @@ func testPush(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any) 
 	}
 	key := func() string { b := make([]byte, 16); rand.Read(b); return hex.EncodeToString(b) }
 	task := agenda.Task{Group: group, Dog: dog, Owner: owner, Title: "Aviso", Repeat: "unica", Start: time.Now().In(loc).Add(15 * time.Minute).Format("2006-01-02T15:04"), Lead: 15}
-	create := func() string {
+	create := func(task agenda.Task) string {
 		t.Helper()
 		task.Key = key()
 		check(ana, "/tarefas", task, 200)
@@ -94,7 +94,7 @@ func testPush(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any) 
 		return id
 	}
 	retry := func() { exec("UPDATE app.avisos SET proxima=now() WHERE familia_id=$1 AND estado='pendente'", group) }
-	id := create()
+	id := create(task)
 	first := run("lembrete", joao, 503)
 	check(ana, "/familias/fuso", familia.ZoneChange{Group: group, Key: key(), Previous: "America/Sao_Paulo", Zone: "America/Manaus"}, 200)
 	run("", nil, 0)
@@ -110,12 +110,61 @@ func testPush(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any) 
 	}
 	run("conclusao", ana, 201)
 	run("", nil, 0)
-	id = create()
+
+	// Uma série com lembrete em nova tentativa, um atraso adiado e
+	// uma conclusão antecipada. A outra tem o mesmo cão, título e horários.
+	daily := task
+	daily.Repeat = "diaria"
+	daily.Start = time.Now().In(loc).Add(15*time.Minute).AddDate(0, 0, -1).Format("2006-01-02T15:04")
+	current := create(daily)
+	pending := run("lembrete", joao, 503)
+	create(daily)
+	other := run("lembrete", joao, 503)
+	closure := agenda.SeriesClosure{Group: group, Key: key()}
+	var past, future string
+	if err := db.QueryRow(`SELECT o.tarefa_id,anterior.id,seguinte.id FROM app.ocorrencias o
+ JOIN app.ocorrencias anterior ON anterior.tarefa_id=o.tarefa_id AND anterior.prevista=o.prevista-interval '24 hours'
+ JOIN app.ocorrencias seguinte ON seguinte.tarefa_id=o.tarefa_id AND seguinte.prevista=o.prevista+interval '24 hours'
+ WHERE o.id=$1`, current).Scan(&closure.ID, &past, &future); err != nil {
+		t.Fatal(err)
+	}
+	check(ana, "/ocorrencias", agenda.Action{Group: group, ID: past, Key: key(), Kind: "adiar", Version: 1,
+		Alert: time.Now().In(loc).Add(time.Hour).Format("2006-01-02T15:04")}, 200)
+	check(joao, "/ocorrencias", agenda.Action{Group: group, ID: future, Key: key(), Kind: "concluir", Version: 1}, 200)
+	author, err := (familia.Service{DB: db}).User(ctx, ana.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := (agenda.Service{DB: db}).CloseSeries(ctx, author, closure); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Simular a chegada do horário adiado e a retomada da fila após o corte.
+	exec("UPDATE app.ocorrencias SET aviso=now() WHERE id=$1", past)
+	run("conclusao", ana, 201)
+	retry()
+	if run("lembrete", joao, 201) != other {
+		t.Fatal("a nova tentativa deveria entregar apenas o lembrete da outra série")
+	}
+	run("", nil, 0)
+	var state string
+	var queued bool
+	if err := db.QueryRow(`SELECT estado,EXISTS(SELECT FROM app.avisos WHERE ocorrencia=$2)
+ FROM app.avisos WHERE id=$1`, pending, past).Scan(&state, &queued); err != nil {
+		t.Fatal(err)
+	}
+	if state != "cancelado" || queued {
+		t.Fatalf("série encerrada: tentativa %s, aviso adiado enfileirado %t", state, queued)
+	}
+
+	id = create(task)
 	run("lembrete", joao, 503)
 	check(ana, "/ocorrencias", agenda.Action{Group: group, ID: id, Key: key(), Kind: "adiar", Version: 1, Alert: time.Now().In(loc).Add(time.Hour).Format("2006-01-02T15:04")}, 200)
 	retry()
 	run("", nil, 0)
-	complete.ID, complete.Key = create(), key()
+	complete.ID, complete.Key = create(task), key()
 	run("lembrete", joao, 503)
 	check(joao, "/ocorrencias", complete, 200)
 	retry()
@@ -123,7 +172,7 @@ func testPush(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any) 
 	if !strings.Contains(check(ana, path, nil, 200), `"ativo":false`) {
 		t.Fatal("assinatura expirada")
 	}
-	create()
+	create(task)
 	run("lembrete", joao, 503)
 	exec("UPDATE app.membros SET ativo=false WHERE familia_id=$1 AND usuario_id=$2", group, owner)
 	retry()
