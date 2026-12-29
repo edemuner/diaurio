@@ -6,7 +6,7 @@ Atualizado em 29/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1, C2 e C4 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). C4 implementou a gravação do encerramento e interrompeu a reposição das séries encerradas. C5 aplicou o corte aos horários já gerados. O próximo passo proposto é **C6 (U02)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1, C2, C4 e C5 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). C4 implementou a gravação do encerramento e interrompeu a reposição das séries encerradas. C5 aplicou o corte aos horários já gerados. O próximo passo proposto é **C6 (U02)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
@@ -18,6 +18,7 @@ Em 29/12/2026, partimos de `7e5ff6f` conforme [D45 e D47](decisoes.md#detalhes-d
 - Conferimos o bloqueio de novos adiamentos e de ações com versão antiga. Após atualizar, João registrou a conclusão da tarefa atrasada e passou pela reserva, liberação e confirmação de uma dose anterior ao corte. Uma dose suspensa retornou 409 e a conta de outra família recebeu 404.
 - Passaram cinco execuções seguidas de `TestFamilias/Corte` com detector de corridas e PostgreSQL 17, incluindo reenvio e disputas do encerramento com reserva e confirmação de dose.
 - Passaram `sh deploy/check.sh` com duas contas responsáveis, três cães, outra família, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, validação do [OpenAPI 0.14.0](../api/openapi.yaml), links locais e `git diff --check`.
+- A [execução 52608588829](https://github.com/edemuner/diaurio/actions/runs/52608588829) do GitHub Actions passou no commit `dd4f977` com `sh deploy/check.sh`.
 
 ## C4 • Encerramento no serviço da agenda
 
