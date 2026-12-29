@@ -88,6 +88,7 @@ func WithPush(db *sql.DB, log *slog.Logger, public string) http.Handler {
 	mux.HandleFunc("POST /avisos/desativar", a.handle)
 	mux.HandleFunc("GET /hoje", a.handle)
 	mux.HandleFunc("POST /familias/fuso", a.handle)
+	mux.HandleFunc("POST /tarefas/encerrar", a.handle)
 	mux.HandleFunc("GET /exportacao", a.handle)
 	mux.HandleFunc("GET /despesas", a.handle)
 	mux.HandleFunc("POST /despesas", a.handle)
@@ -124,7 +125,7 @@ func (a *application) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch r.URL.Path {
-		case "/familias/fuso", "/despesas", "/avisos", "/tratamentos", "/doses", "/atividades", "/tarefas", "/ocorrencias":
+		case "/familias/fuso", "/despesas", "/avisos", "/tratamentos", "/doses", "/atividades", "/tarefas", "/tarefas/encerrar", "/ocorrencias":
 		default:
 			var err error
 			fields, err = readFields(w, r)
@@ -252,6 +253,12 @@ func (a *application) run(w http.ResponseWriter, r *http.Request, p map[string]s
 			return nil, err
 		}
 		return a.schedule.Create(ctx, user, task)
+	case "/tarefas/encerrar":
+		var closure agenda.SeriesClosure
+		if err := readObject(w, r, 8192, &closure); err != nil {
+			return nil, err
+		}
+		return a.schedule.CloseSeries(ctx, user, closure)
 	case "/ocorrencias":
 		var action agenda.Action
 		if err := readObject(w, r, 8192, &action); err != nil {

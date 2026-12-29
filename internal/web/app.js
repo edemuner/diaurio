@@ -406,8 +406,22 @@ function taskAction(group, item, title, action) {
   fields.aviso.closest('label').hidden = !delay
   form.querySelector('p').textContent = delay
     ? 'Aviso atual em ' + group.fuso + ' · ' + dateTime(item.aviso) + '. Só este aviso será alterado.'
+    : item.encerrada_em ? 'Série encerrada. Confirme apenas se realizou esta tarefa.'
     : 'Confirme depois de realizar a tarefa. As outras ocorrências continuam na agenda.'
   form.querySelector('button').textContent = delay ? 'Salvar aviso' : 'Confirmar conclusão'
+}
+
+function closeSeries(group, item, title, rule) {
+  const dialog = panel('Encerrar série?')
+  dialog.querySelector('button').textContent = 'Cancelar'
+  const form = clone('closeSeries').firstElementChild
+  form.elements.familia.value = group.id
+  form.elements.chave.value = key()
+  form.elements.tarefa.value = item.tarefa
+  dialog.append(element('small', group.nome + (item.dose ? ' · Tratamento' : ' · Tarefa')),
+    element('h3', title), element('div', rule + (item.responsavel ? ' · ' + item.responsavel : '')),
+    element('small', 'Série ' + item.tarefa.slice(0, 8) + ' · ' +
+      dateTime(item.prevista) + ' (' + group.fuso + ')'), form)
 }
 
 function doseLabel(item) {
@@ -440,6 +454,7 @@ async function reviewDose(group, id) {
     element('strong', 'Última administração deste medicamento'),
     element('p', describe(data.ultima)),
     notice(item.assumida_por ? 'warning' : 'info', doseState(item)))
+  if (item.encerrada_em) dialog.append(element('strong', 'Série encerrada em ' + dateTime(item.encerrada_em)))
   if (item.conclusao || (item.assumida_por && !item.minha)) return
 
   function action(kind, label) {
@@ -493,6 +508,7 @@ function schedule(view, group) {
       if (item.fuso_original !== group.fuso) rule += ' (' + item.fuso_original + ')'
     }
     row.append(element('strong', title), element('small', rule + ' · ' + (item.responsavel || 'Sem atribuição')))
+    if (item.encerrada_em) row.append(element('strong', 'Série encerrada em ' + dateTime(item.encerrada_em)))
     if (item.conclusao) {
       row.append(element('span', 'Prevista para ' + date),
         element('strong', 'Concluída às ' + item.conclusao.slice(11, 16) + ' · ' + item.autor))
@@ -505,18 +521,29 @@ function schedule(view, group) {
       row.classList.add('warning')
     }
     row.append(element('span', (overdue ? 'Atrasada · ' : '') + date))
-    row.append(element('small', (item.adiado ? 'Aviso adiado · ' : 'Aviso · ') + dateTime(item.aviso, group.hoje)))
+    row.append(element('small', item.encerrada_em ? 'Sem lembretes'
+      : (item.adiado ? 'Aviso adiado · ' : 'Aviso · ') + dateTime(item.aviso, group.hoje)))
     if (item.assumida_por) row.append(element('strong', doseState(item)))
     const buttons = element('div', '')
     buttons.className = 'actions'
-    const delay = element('button', 'Adiar aviso')
-    delay.className = 'secondary'
-    delay.onclick = () => taskAction(group, item, title, 'adiar')
+    if (!item.encerrada_em) {
+      const delay = element('button', 'Adiar aviso')
+      delay.className = 'secondary'
+      delay.onclick = () => taskAction(group, item, title, 'adiar')
+      buttons.append(delay)
+    }
     const complete = element('button', item.dose ? 'Revisar dose' : 'Concluir')
     complete.onclick = item.dose
       ? () => perform(() => reviewDose(group, item.id))
       : () => taskAction(group, item, title, 'concluir')
-    buttons.append(delay, complete)
+    buttons.append(complete)
+    if (item.pode_encerrar) {
+      const close = element('button', 'Encerrar série')
+      close.className = 'secondary'
+      close.setAttribute('aria-label', 'Encerrar série de ' + title + ' · ' + rule + ' · ' + date)
+      close.onclick = () => closeSeries(group, item, title, rule)
+      buttons.append(close)
+    }
     row.append(buttons)
     if (!item.assumida_por && item.prevista.slice(0, 10) > group.hoje) future.push(row)
     else pending.push(row)
@@ -800,6 +827,7 @@ async function api(path, data) {
     error.field = result.field
     error.recentes = result.recentes
     error.atual = result.atual
+    error.reserva = result.reserva
     throw error
   }
   return result
@@ -844,6 +872,24 @@ async function home(confirmation, dogFamily) {
   }
 }
 
+function agendaConflict(error) {
+  if (error.reserva) {
+    const dose = error.reserva
+    return 'A série continua ativa. ' + dose.assumida_por + ' assumiu a dose de ' +
+      dateTime(dose.prevista) + ' no fuso da família. Só essa pessoa pode confirmar ou liberar em Revisar dose. Resolva todas as reservas e confirme o encerramento novamente.'
+  }
+  const item = error.atual
+  if (!item) return error.message
+  if (item.encerrada_em && !item.conclusao && !item.assumida_por) {
+    return 'Série encerrada. Atualize Hoje antes de registrar este atraso.'
+  }
+  const detail = item.dose ? doseState(item) : item.conclusao
+    ? 'Conclusão registrada por ' + item.autor + ' em ' + dateTime(item.conclusao)
+    : item.adiado ? 'Aviso adiado para ' + dateTime(item.aviso)
+    : 'O horário do aviso é ' + dateTime(item.aviso)
+  return detail + '. Confira a agenda atualizada.'
+}
+
 async function submit(form, submitter) {
   beginAttempt(form)
   const path = form.getAttribute('action')
@@ -882,16 +928,13 @@ async function submit(form, submitter) {
       pending = true
       return showError(form, 'O fuso da família mudou. Nada foi salvo. Feche esta janela e confira os horários em Hoje antes de preencher novamente.')
     }
-    if (error.atual) {
-      const item = error.atual
-      const detail = item.dose ? doseState(item) : item.conclusao
-        ? 'Conclusão registrada por ' + item.autor + ' em ' + dateTime(item.conclusao)
-        : item.adiado ? 'Aviso adiado para ' + dateTime(item.aviso)
-        : 'O horário do aviso é ' + dateTime(item.aviso)
-      const warning = notice('warning', detail + '. Confira a agenda atualizada.')
+    if (error.atual || error.code === 'serie_encerrada' || error.reserva) {
+      pending = true
+      const warning = notice('warning', agendaConflict(error))
       const reload = element('button', 'Atualizar Hoje')
       reload.type = 'button'
       reload.dataset.home = ''
+      if (path === '/tarefas/encerrar') form.closest('dialog').querySelector('header button').textContent = 'Fechar'
       if (path === '/doses') {
         const dialog = form.closest('dialog')
         dialog.replaceChildren(dialog.querySelector('header'), warning, reload)
@@ -929,6 +972,8 @@ async function submit(form, submitter) {
     case '/doses':
       if (data.get('acao') === 'assumir') return home('Confira na agenda se a dose está com você. Após administrar, abra Revisar dose para confirmar.')
       return home(data.get('acao') === 'liberar' ? 'Liberação registrada. Confira a situação atual na agenda.' : 'Administração registrada.')
+    case '/tarefas/encerrar':
+      return home('Série encerrada. O histórico foi mantido.')
     case '/tarefas':
       return home('Tarefa criada.')
     case '/ocorrencias':

@@ -121,6 +121,7 @@ NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/fus
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/caes.cjs
 sleep 61
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/familia.cjs
+NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/encerramento.cjs
 NODE_PATH="$deps/node_modules" BASE_URL=http://localhost:8080 node tests/e2e/instalacao.cjs
 ```
 
@@ -199,7 +200,7 @@ O servidor cria a primeira ocorrência mesmo se o início for distante. Gera as 
 
 Faça uma [cópia coordenada do banco e das fotos](piloto.md) antes de atualizar. Com o Compose configurado, execute `docker compose up --build --wait`. Confira a versão 9 em `docker compose exec db psql -U diaurio -c 'TABLE goose_db_version'`. A [migração 009](../migrations/009_encerramento.sql) preserva todas as séries existentes. A reversão é bloqueada se já houver encerramentos. Para recuperar a versão anterior, restaure a cópia anterior em volumes separados com a imagem correspondente.
 
-O encerramento só está disponível no [serviço interno](../internal/agenda/encerramento.go). Para testar com dados fictícios, use `sh deploy/check.sh`. O [teste de integração](../migrations/encerramento_test.go) exercita o corte e o reinício. A operação de encerramento por HTTP e a confirmação no aplicativo ficam para C7.
+Para testar o [serviço interno](../internal/agenda/encerramento.go) com dados fictícios, use `sh deploy/check.sh`. O [teste de integração](../migrations/encerramento_test.go) exercita o corte e o reinício. Veja como [encerrar pelo aplicativo](#encerrar-uma-série-em-c7).
 
 ### Horários já gerados em C5
 
@@ -214,6 +215,19 @@ Execute `sh deploy/check.sh` para reproduzir o [teste de corte](../migrations/co
 Com a migração 009 já aplicada, atualize a aplicação com `docker compose up --build --wait`. Ao encerrar uma série de tarefa ou tratamento, a [fila](../internal/avisos/fila.go) deixa de criar lembretes para todos os horários, inclusive atrasos com aviso adiado. Lembretes pendentes passam a `cancelado` na próxima tentativa. Um envio já em curso pode chegar após o encerramento. Confira Hoje antes de agir.
 
 Para verificar sem enviar notificações reais, execute `sh deploy/check.sh`. O [teste de avisos](../migrations/avisos_test.go) simula uma falha temporária e encerra uma de duas séries iguais pelo serviço interno. Só o lembrete da outra série e o aviso da conclusão registrada devem sair após o corte.
+
+### Encerrar uma série em C7
+
+Com a [migração 009](#encerramento-de-séries-em-c4) já aplicada e o banco em execução, use `docker compose up --build --wait --no-deps app` e reabra a aplicação nas duas contas.
+
+1. Em **Hoje → Agenda**, localize uma pendência da série. Se necessário, abra **Próximos dias**. Toque em **Encerrar série**. A opção aparece para quem criou a série e para administradores ativos da família. Vale para tarefas e tratamentos recorrentes, inclusive com data final.
+2. Confira a família, o cão, o nome, a frequência e o horário selecionado. **Cancelar** ou Esc mantém a série. **Confirmar encerramento** suspende as pendências previstas a partir da confirmação no servidor. Todos os lembretes da série param, inclusive os adiados. Um envio em andamento pode chegar depois.
+3. Se houver dose assumida, confira quem assumiu e o horário indicado. Toque em **Atualizar Hoje**. Em **Revisar dose**, apenas quem assumiu pode confirmar após a administração ou liberar se tiver certeza de que não administrou. Na dúvida, mantenha a reserva e confira com a família. Após resolver todas as reservas, abra **Encerrar série** e confirme novamente.
+4. Verifique nos dois aparelhos que os atrasos permanecem identificados, sem **Adiar aviso**. Para registrar um cuidado anterior, use **Concluir** ou **Revisar dose**. Encerrar não registra um cuidado. Confira as conclusões e a autoria em **Histórico**.
+
+Na [API](../api/openapi.yaml), leia `pode_encerrar` e `tarefa` em `GET /hoje`. Envie `familia`, `tarefa` e uma nova `chave` a `POST /tarefas/encerrar`. Se perder a resposta, repita os mesmos dados e chave. Em 409 com `dose_assumida`, consulte `reserva`. Em `serie_encerrada`, atualize Hoje. Falta de acesso, série inexistente e ocorrência única recebem 404.
+
+O [teste no Chrome](../tests/e2e/encerramento.cjs) usa dois perfis e três cães fictícios. Para incluir o reinício, use as dependências do [teste no navegador](#teste-no-navegador) e um projeto Compose descartável em execução. Exporte `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME` e `BASE_URL` desse mesmo projeto e execute `REINICIAR_APP=1 NODE_PATH="$deps/node_modules" node tests/e2e/encerramento.cjs`.
 
 ## Etapa 6 • Medicamentos
 

@@ -11,6 +11,8 @@ import (
 )
 
 type Occurrence struct {
+	TaskID   string     `json:"tarefa"`
+	CanClose bool       `json:"pode_encerrar"`
 	Dose     string     `json:"dose,omitempty"`
 	Unit     string     `json:"unidade,omitempty"`
 	End      string     `json:"fim,omitempty"`
@@ -58,8 +60,11 @@ func (c *Conflict) Error() string {
 
 const occurrenceSQL = `SELECT o.id,o.cao_id,coalesce(med.nome,t.titulo),coalesce(r.nome,''),t.repeticao,t.horas,o.prevista,o.aviso,o.versao,a.instante,coalesce(u.nome,''),
  coalesce(tr.dose::text,''),coalesce(tr.unidade,''),coalesce(to_char(t.fim,'YYYY-MM-DD'),''),
- coalesce(d.nome,''),coalesce(o.assumida_por=$1,false),o.adiamento_id IS NOT NULL,t.fuso,t.encerrada_em
+ coalesce(d.nome,''),coalesce(o.assumida_por=$1,false),o.adiamento_id IS NOT NULL,t.fuso,t.encerrada_em,t.id,
+ t.encerrada_em IS NULL AND t.repeticao<>'unica' AND (m.administrador OR cadastro.autor=$1)
  FROM app.ocorrencias o JOIN app.tarefas t ON t.id=o.tarefa_id
+ JOIN app.membros m ON m.familia_id=o.familia_id AND m.ativo AND m.usuario_id=$1
+ JOIN app.operacoes cadastro ON cadastro.id=t.operacao_id
  LEFT JOIN app.tratamentos tr ON tr.tarefa_id=t.id
  LEFT JOIN app.medicamentos med ON med.id=tr.medicamento_id
  LEFT JOIN app.usuarios d ON d.id=o.assumida_por
@@ -71,7 +76,7 @@ const occurrenceSQL = `SELECT o.id,o.cao_id,coalesce(med.nome,t.titulo),coalesce
 func scan(row interface{ Scan(...any) error }, now time.Time) (Occurrence, error) {
 	var o Occurrence
 	err := row.Scan(&o.ID, &o.Dog, &o.Title, &o.Owner, &o.Repeat, &o.Hours, &o.Due, &o.Alert, &o.Version,
-		&o.Done, &o.Author, &o.Dose, &o.Unit, &o.End, &o.Claimant, &o.Mine, &o.Delayed, &o.Zone, &o.ClosedAt)
+		&o.Done, &o.Author, &o.Dose, &o.Unit, &o.End, &o.Claimant, &o.Mine, &o.Delayed, &o.Zone, &o.ClosedAt, &o.TaskID, &o.CanClose)
 	if err != nil {
 		return o, err
 	}
@@ -118,7 +123,6 @@ func (s Service) List(ctx context.Context, user, group string, now time.Time) ([
 	today := dayStart(now, 0)
 	tomorrow := dayStart(now, 1)
 	rows, err := s.DB.QueryContext(ctx, occurrenceSQL+`
- JOIN app.membros m ON m.familia_id=o.familia_id AND m.ativo AND m.usuario_id=$1
  WHERE o.familia_id=$2 AND ((a.instante >= $3 AND a.instante < $4)
  OR (a.id IS NULL AND (t.encerrada_em IS NULL OR o.prevista < t.encerrada_em)
  AND (o.prevista < $4 OR o.assumida_por IS NOT NULL OR o.id IN (
@@ -145,7 +149,6 @@ func (s Service) List(ctx context.Context, user, group string, now time.Time) ([
 // Get exige vínculo ativo também na leitura individual.
 func (s Service) Get(ctx context.Context, user, id string, now time.Time) (Occurrence, error) {
 	o, err := scan(s.DB.QueryRowContext(ctx, occurrenceSQL+`
- JOIN app.membros m ON m.familia_id=o.familia_id AND m.ativo AND m.usuario_id=$1
  WHERE o.id::text=$2`, user, id), now)
 	if err == sql.ErrNoRows {
 		return o, familia.Unavailable

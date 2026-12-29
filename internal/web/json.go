@@ -84,11 +84,12 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 }
 
 type problem struct {
-	Current *agenda.Occurrence `json:"atual,omitempty"`
-	Recent  []rotina.Activity  `json:"recentes,omitempty"`
-	Code    string             `json:"code"`
-	Field   string             `json:"field,omitempty"`
-	Message string             `json:"message"`
+	Reservation *agenda.ReservedDose `json:"reserva,omitempty"`
+	Current     *agenda.Occurrence   `json:"atual,omitempty"`
+	Recent      []rotina.Activity    `json:"recentes,omitempty"`
+	Code        string               `json:"code"`
+	Field       string               `json:"field,omitempty"`
+	Message     string               `json:"message"`
 }
 
 func denyOrigin(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +117,8 @@ func unavailableMessage(pattern string) string {
 		return "Não foi possível agendar. Atualize Hoje e confira a família, o cão e o responsável selecionados."
 	case "GET /doses", "POST /doses":
 		return "Dose indisponível. Atualize Hoje e confira as doses na agenda da família."
+	case "POST /tarefas/encerrar":
+		return "Série indisponível. Só quem criou a série ou um administrador ativo da família pode encerrá-la. Atualize Hoje."
 	case "POST /ocorrencias":
 		return "Ocorrência indisponível. Atualize Hoje e confira a agenda da família."
 	case "POST /despesas":
@@ -136,7 +139,7 @@ func reusedKeyMessage(path string) string {
 		return used + "Confira a pesagem em Hoje antes de registrar outra."
 	case "/despesas":
 		return used + "Confira a compra em Ver gastos antes de registrar outra."
-	case "/tarefas", "/tratamentos", "/ocorrencias", "/doses":
+	case "/tarefas", "/tarefas/encerrar", "/tratamentos", "/ocorrencias", "/doses":
 		return used + "Confira a agenda em Hoje antes de tentar novamente."
 	default:
 		return used + "Confira o histórico antes de registrar novamente."
@@ -157,6 +160,7 @@ func (a *application) failure(w http.ResponseWriter, r *http.Request, err error)
 	var validation *validacao.Error
 	var repeat *rotina.Repeat
 	var conflict *agenda.Conflict
+	var reserved *agenda.ReservedDose
 	var status int
 	var p problem
 	switch {
@@ -187,6 +191,9 @@ func (a *application) failure(w http.ResponseWriter, r *http.Request, err error)
 		status, p.Code, p.Message = 409, "fuso_alterado", err.Error()
 	case err == agenda.AlreadyClosed:
 		status, p.Code, p.Message = 409, "serie_encerrada", err.Error()
+	case errors.As(err, &reserved):
+		status, p.Code, p.Reservation = 409, "dose_assumida", reserved
+		p.Message = reserved.Error()
 	case errors.As(err, &conflict):
 		status, p.Code, p.Current = 409, "ocorrencia_alterada", &conflict.Current
 		p.Message = conflict.Error()

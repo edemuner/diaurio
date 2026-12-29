@@ -86,7 +86,7 @@ func testCutoff(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any
 		}
 		return items
 	}
-	const tasks, doses = "/ocorrencias", "/doses"
+	const tasks, doses, closePath = "/ocorrencias", "/doses", "/tarefas/encerrar"
 	task, other := create(false), create(false)
 	past, exact, early := id(task, -1), id(task, 0), id(task, 2)
 	delay := agenda.Action{Group: group, ID: past, Key: key(), Version: 1, Kind: "adiar", Alert: now.Add(time.Hour).Format(minute)}
@@ -98,11 +98,14 @@ func testCutoff(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any
 	for _, user := range []*http.Cookie{ana, joao} {
 		list := home(user)
 		o := list[past]
-		if o.ClosedAt == nil || o.ClosedAt.Format(time.RFC3339) != cut.Format(time.RFC3339) ||
+		if o.TaskID != task.ID || o.CanClose || o.ClosedAt == nil || o.ClosedAt.Format(time.RFC3339) != cut.Format(time.RFC3339) ||
 			o.Status != "atrasada" || o.Version != 3 || !o.Delayed || o.Alert.Format(minute) != delay.Alert {
 			t.Fatal("atraso ou adiamento perdido", o)
 		}
 		next := list[id(other, 2)]
+		if next.TaskID != other.ID || next.CanClose != (user == ana) {
+			t.Fatal("identificação ou permissão incorreta para a segunda série", next)
+		}
 		if list[early].Author != "Joao" || list[early].Status != "concluida" || next.ID == "" || next.ClosedAt != nil {
 			t.Fatal("conclusão antecipada ou outra série ausente")
 		}
@@ -139,6 +142,23 @@ func testCutoff(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any
 	}
 	claim := action(exact, "assumir", 1)
 	claimed := check(request(joao, doses, claim), 200, nil)
+	var problem struct {
+		Code    string
+		Reserva agenda.ReservedDose
+	}
+	check(request(ana, closePath, med), 409, &problem)
+	if problem.Code != "dose_assumida" || problem.Reserva.ID != exact || problem.Reserva.Claimant != "Joao" ||
+		problem.Reserva.Due.Format(time.RFC3339) != cut.Format(time.RFC3339) {
+		t.Fatal("reserva ou horário local incorreto", problem)
+	}
+	missing := med
+	missing.ID = dog
+	denied := check(request(ana, closePath, missing), 404, nil)
+	for _, user := range []*http.Cookie{joao, bia} {
+		if check(request(user, closePath, med), 404, nil) != denied {
+			t.Fatal("detalhes da série ou reserva expostos sem permissão")
+		}
+	}
 	check(request(joao, doses, action(exact, "liberar", 2)), 200, nil)
 	_, err = s.CloseSeries(ctx, author, med)
 	must(err)
@@ -169,6 +189,15 @@ func testCutoff(t *testing.T, db *sql.DB, request func(*http.Cookie, string, any
 	if o := home(ana)[past]; o.Author != "Joao" || o.Status != "concluida" || o.Claimant != "" {
 		t.Fatal(o)
 	}
+
+	check(request(nil, closePath, other), 401, nil)
+	check(request(ana, closePath, map[string]string{"chave": "invalida"}), 400, nil)
+	result := check(request(ana, closePath, other), 200, nil)
+	if check(request(ana, closePath, other), 200, nil) != result {
+		t.Fatal("reenvio de encerramento alterou a operação")
+	}
+	other.Key = key()
+	closed(request(ana, closePath, other))
 
 	// As duas ordens de gravação são válidas. Uma reserva nunca pode
 	// desaparecer para dar lugar ao encerramento.

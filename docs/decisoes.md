@@ -88,6 +88,8 @@ D47. Em 29/12/2026, o solicitante autorizou implementar C5 do [roteiro](execucao
 
 D48. Em 29/12/2026, o solicitante autorizou implementar C6 do [roteiro](execucao.md) conforme D45, sem ressalvas adicionais. Verificar o encerramento ao enfileirar lembretes e antes de cada envio, inclusive nas novas tentativas. Testar o cancelamento de lembretes já na fila e adiados, preservando os avisos de conclusão e os lembretes de outras séries. A rota e a interface de encerramento ficam para C7.
 
+D49. Em 29/12/2026, o solicitante autorizou implementar C7 do [roteiro](execucao.md) conforme D45, sem ressalvas adicionais. Expor o encerramento por HTTP e pedir confirmação na interface para tarefas e tratamentos recorrentes. Verificar cancelamento, conflito, resolução de reserva e histórico após reinício com dois aparelhos simulados.
+
 ## Encerramento de séries
 
 **Regras aprovadas em C3 (D45).** Uma série reúne as repetições de uma tarefa ou de um tratamento. Cada horário previsto é uma ocorrência. Concluir uma ocorrência registra aquele cuidado. Encerrar a série interrompe as repetições futuras e preserva o histórico.
@@ -154,6 +156,12 @@ Como cada série pode ser encerrada uma única vez, a versão informada ao clien
 Em 29/12/2026, aplicamos D45 e D48 na [fila de avisos](../internal/avisos/fila.go). A fila exige `tarefas.encerrada_em` nula para criar um lembrete e volta a conferir a série antes de cada envio. Comparar o horário previsto com o corte deixaria passar lembretes de atrasos. Conferir só na criação deixaria passar novas tentativas de avisos antigos.
 
 O processamento marca o lembrete pendente como cancelado quando chega a vez dele. A fila preserva os avisos de conclusão porque eles se vinculam à operação que registrou a atividade. Um envio já em curso pode chegar após o encerramento.
+
+## Detalhes de implementação de C7
+
+Em 29/12/2026, aplicamos D45 e D49 na [API](../api/openapi.yaml) e em [Hoje](../internal/web/app.js). A consulta de ocorrências inclui a identificação da tarefa e a permissão de encerramento para a conta atual. Usar o título confundiria séries homônimas. Usar o identificador da ocorrência limitaria a ação a um único horário. A interface usa a permissão para apresentar a ação e o [serviço](../internal/agenda/encerramento.go) volta a verificá-la sob bloqueio, inclusive no reenvio.
+
+Uma reserva impede o encerramento e a resposta informa o horário no fuso vigente da família. A interface retira a confirmação e oferece atualizar Hoje. Resolver a reserva não dispara o encerramento. É preciso abrir a ação de novo. Se faltar a resposta do servidor, o formulário mantém a chave para repetir o mesmo envio.
 
 ## Detalhes de implementação de C2
 

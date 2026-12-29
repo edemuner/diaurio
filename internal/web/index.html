@@ -330,6 +330,14 @@ nav button{flex:auto;min-height:44px;padding:.4rem .17rem;border:none;font-size:
 <button>Salvar tarefa</button>
 </form>
 </template>
+<template id="closeSeries">
+<form method="post" action="/tarefas/encerrar">
+<input type="hidden" name="familia"><input type="hidden" name="chave"><input type="hidden" name="tarefa">
+<p>As pendências de agora em diante sairão da agenda. Os lembretes da série vão parar.</p>
+<p>Os atrasos ficam em Hoje, sem adiamentos. O histórico será mantido. Encerrar não registra um cuidado.</p>
+<button>Confirmar encerramento</button>
+</form>
+</template>
 <template id="occurrence">
 <form method="post" action="/ocorrencias">
 <input type="hidden" name="familia"><input type="hidden" name="chave">

@@ -42,6 +42,9 @@ func TestOrientacaoPorOperacao(t *testing.T) {
 		{"GET /despesas", familia.Unavailable, 404, "indisponivel", "confira suas famílias"},
 		{"POST /despesas", familia.Unavailable, 404, "indisponivel", "pagador"},
 		{"POST /tarefas", familia.Unavailable, 404, "indisponivel", "responsável"},
+		{"POST /tarefas/encerrar", familia.Unavailable, 404, "indisponivel", "quem criou a série"},
+		{"POST /tarefas/encerrar", familia.Conflict, 409, "chave_reutilizada", "Confira a agenda"},
+		{"POST /tarefas/encerrar", &agenda.ReservedDose{ID: "dose"}, 409, "dose_assumida", "Confira a reserva"},
 		{"GET /doses", familia.Unavailable, 404, "indisponivel", "confira as doses"},
 		{"GET /doses", agenda.AlreadyClosed, 409, "serie_encerrada", "Atualize Hoje"},
 		{"POST /ocorrencias", familia.Unavailable, 404, "indisponivel", "confira a agenda"},
@@ -70,7 +73,8 @@ func TestOrientacaoPorOperacao(t *testing.T) {
 			if !strings.Contains(p.Message, tc.hint) || strings.Contains(w.Body.String(), "privado") {
 				t.Fatalf("orientação inesperada: %s", w.Body)
 			}
-			if (p.Current != nil && p.Current.ID == "atual") != (tc.code == "ocorrencia_alterada") ||
+			if (p.Reservation != nil && p.Reservation.ID == "dose") != (tc.code == "dose_assumida") ||
+				(p.Current != nil && p.Current.ID == "atual") != (tc.code == "ocorrencia_alterada") ||
 				(len(p.Recent) == 1 && p.Recent[0].ID == "ultima") != (tc.code == "refeicao_recente") {
 				t.Fatalf("contexto de conflito inesperado: %s", w.Body)
 			}

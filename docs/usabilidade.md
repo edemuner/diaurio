@@ -11,10 +11,11 @@ O agente examinou a interface, as regras do servidor e os testes da versão `232
   - **Aceite.** Repetir a sequência. Preservar o preenchimento ou pedir confirmação antes de descartá-lo. Testar também ao fechar uma janela com alterações.
   - **Concluído em 27/12/2026.** [C1](STATUS.md#c1--rascunhos-de-cadastro-de-cão) preserva o cadastro ao registrar um passeio e ao receber atualizações remotas. [C2](STATUS.md#c2--confirmação-de-descarte) pede confirmação ao fechar pelo botão ou por Esc. É possível continuar editando, descartar ou guardar o cadastro de cão. O envio bem-sucedido fecha a janela diretamente.
 
-- [ ] **U02 · Permitir encerrar repetições**
+- [x] **U02 · Permitir encerrar repetições**
   - **Código** · Uma tarefa ou tratamento sem fim definido [continua gerando horários](https://github.com/edemuner/diaurio/blob/23275cc/internal/agenda/tarefas.go#L131). Não há ação para encerrar a série.
   - **Aceite.** Confirmar o encerramento, suspender ocorrências e avisos futuros e manter o histórico. Resolver explicitamente qualquer dose já assumida.
   - **Regras aprovadas em 27/12/2026.** [C3 (D45)](decisoes.md#encerramento-de-séries) definiu quem pode encerrar, o corte imediato, a manutenção dos atrasos sem lembretes e o bloqueio por dose assumida. O [roteiro](execucao.md#c--rascunhos-agenda-e-medicamentos) distribui a implementação e os testes entre C4 e C7.
+  - **Concluído em 29/12/2026.** [C7](STATUS.md#c7--encerramento-de-séries-em-hoje) levou o encerramento à agenda. Verificamos cancelamento, disputa entre responsáveis, resolução de reserva e histórico após reinício. [C6](STATUS.md#c6--lembretes-de-séries-encerradas) verificou a suspensão dos lembretes.
 
 - [ ] **U03 · Separar doses previstas de novos tratamentos**
   - **Chrome** · [Medicamento](https://github.com/edemuner/diaurio/blob/23275cc/internal/web/app.js#L289) abre sempre o cadastro de tratamento. Quem procura a dose do dia pode criar outro tratamento por engano.

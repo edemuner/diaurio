@@ -18,9 +18,9 @@ type SeriesClosure struct {
 var AlreadyClosed = errors.New("Esta série já foi encerrada. Atualize Hoje antes de continuar.")
 
 type ReservedDose struct {
-	ID       string
-	Claimant string
-	Due      time.Time
+	ID       string    `json:"ocorrencia"`
+	Claimant string    `json:"assumida_por"`
+	Due      time.Time `json:"prevista"`
 }
 
 func (e *ReservedDose) Error() string {
@@ -41,7 +41,7 @@ func (s Service) CloseSeries(ctx context.Context, user string, c SeriesClosure) 
 		}
 		return err
 	}
-	return (familia.Service{DB: s.DB}).ExecuteAuthorized(ctx, user, c.Group, c.Key, c, authorize, func(tx *sql.Tx, _, op string) error {
+	return (familia.Service{DB: s.DB}).ExecuteAuthorized(ctx, user, c.Group, c.Key, c, authorize, func(tx *sql.Tx, zone, op string) error {
 		if closed {
 			return AlreadyClosed
 		}
@@ -50,6 +50,11 @@ func (s Service) CloseSeries(ctx context.Context, user string, c SeriesClosure) 
  FROM app.ocorrencias o JOIN app.usuarios u ON u.id=o.assumida_por
  WHERE o.tarefa_id=$1 ORDER BY o.prevista LIMIT 1`, c.ID).Scan(&dose.ID, &dose.Claimant, &dose.Due)
 		if err == nil {
+			loc, err := time.LoadLocation(zone)
+			if err != nil {
+				return err
+			}
+			dose.Due = dose.Due.In(loc)
 			return &dose
 		}
 		if err != sql.ErrNoRows {

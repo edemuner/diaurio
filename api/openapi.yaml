@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.14.0
+  version: 0.15.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
@@ -730,6 +730,56 @@ paths:
         '409': {$ref: '#/components/responses/Conflito'}
         '415': {$ref: '#/components/responses/Formato'}
         '503': {$ref: '#/components/responses/Falha'}
+  /tarefas/encerrar:
+    post:
+      summary: Encerra uma série de tarefas ou de doses após confirmação
+      description: >-
+        Use tarefa da ocorrência, mesmo para tratamentos. Exige vínculo ativo e autoria da série ou administração
+        da família. Série inexistente, ocorrência única e falta de permissão recebem a mesma resposta 404.
+        Suspende pendências previstas a partir do instante da gravação no servidor e cancela os lembretes de
+        toda a série. Preserva os atrasos e o histórico. Não registra uma conclusão.
+        Corpo de até 8 KiB. Reenvie os mesmos dados e chave para recuperar a operação após perda da resposta.
+      security: [{sessao: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [familia, chave, tarefa]
+              properties:
+                familia: {type: string, format: uuid}
+                chave: {type: string, pattern: '^[a-f0-9]{32}$'}
+                tarefa: {type: string, format: uuid}
+      responses:
+        '200': {$ref: '#/components/responses/Operacao'}
+        '400': {$ref: '#/components/responses/Dados'}
+        '401': {$ref: '#/components/responses/Autenticacao'}
+        '403': {$ref: '#/components/responses/Origem'}
+        '404': {$ref: '#/components/responses/Indisponivel'}
+        '409':
+          description: >-
+            dose_assumida informa em reserva a dose assumida de horário mais antigo.
+            Após resolver todas as reservas, peça nova confirmação. Em serie_encerrada
+            ou chave_reutilizada, atualize Hoje antes de continuar.
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Erro'}
+                  - type: object
+                    properties:
+                      reserva:
+                        type: object
+                        required: [ocorrencia, assumida_por, prevista]
+                        properties:
+                          ocorrencia: {type: string, format: uuid}
+                          assumida_por: {type: string}
+                          prevista: {type: string, format: date-time, description: Horário no fuso atual da família}
+        '415': {$ref: '#/components/responses/Formato'}
+        '503': {$ref: '#/components/responses/Falha'}
   /ocorrencias:
     post:
       summary: Adia um aviso ou registra a conclusão de uma ocorrência
@@ -1064,10 +1114,12 @@ components:
       enum: [unica, diaria, semanal, intervalo]
     Ocorrencia:
       type: object
-      required: [id, cao, titulo, repeticao, fuso_original, prevista, aviso, versao, estado]
+      required: [id, tarefa, pode_encerrar, cao, titulo, repeticao, fuso_original, prevista, aviso, versao, estado]
       properties:
         id: {type: string, format: uuid}
         cao: {type: string, format: uuid}
+        tarefa: {type: string, format: uuid, description: Identificador compartilhado pelos horários da mesma série}
+        pode_encerrar: {type: boolean, description: Indica permissão para encerrar a série aberta. Reservas ainda podem bloquear a operação.}
         titulo: {type: string, description: Nome do medicamento nas doses ou título da tarefa}
         dose: {type: string, description: Decimal positivo com ponto como separador}
         unidade: {type: string}

@@ -124,7 +124,7 @@ async function routine(ana, joao, bia, group) {
   const close = page => open(page).getByText('Fechar').click()
   const history = (page, i) => card(page, i).getByText('Histórico').click()
   const meals = [100, 120, 135]
-  await ana.getByText('Registrar para vários').click()
+  await ana.getByRole('button', {name: 'Registrar para vários'}).click()
   const form = open(ana).locator('form')
   const selection = form.getByRole('checkbox', {name: 'Mel'})
   const prompt = ana.getByRole('alertdialog')
@@ -139,7 +139,7 @@ async function routine(ana, joao, bia, group) {
   await selection.check()
   await ana.keyboard.press('Escape')
   await open(ana).waitFor({state: 'hidden'})
-  await ana.getByText('Registrar para vários').click()
+  await ana.getByRole('button', {name: 'Registrar para vários'}).click()
   for (const [i, dog] of group.caes.entries()) {
     await form.getByLabel('Porção de ' + dog.nome).fill(String(i ? meals[i] : 0))
   }
@@ -217,7 +217,7 @@ async function routine(ana, joao, bia, group) {
   await rows.first().getByText(/João · 40 g/).waitFor()
   assert.equal(await rows.count(), 4)
   await close(ana)
-  await ana.getByText('Registrar para vários').click()
+  await ana.getByRole('button', {name: 'Registrar para vários'}).click()
   await form.getByLabel('Atividade').selectOption('passeio')
   await form.getByRole('checkbox', {name: 'Mel'}).uncheck()
   await save(ana)
