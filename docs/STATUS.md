@@ -6,7 +6,7 @@ Atualizado em 29/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1, C2, C4, C5 e C6 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). C4 implementou a gravação do encerramento e interrompeu a reposição das séries encerradas. C5 aplicou o corte aos horários já gerados. C6 suspendeu os lembretes das séries encerradas. C7 concluiu U02 com a confirmação em Hoje e a rota de encerramento. O próximo passo proposto é **C8 (U03)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1, C2, C4, C5, C6 e C7 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). C4 implementou a gravação do encerramento e interrompeu a reposição das séries encerradas. C5 aplicou o corte aos horários já gerados. C6 suspendeu os lembretes das séries encerradas. C7 concluiu U02 com a confirmação em Hoje e a rota de encerramento. O próximo passo proposto é **C8 (U03)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
@@ -19,6 +19,7 @@ Em 29/12/2026, partimos de `5e36d6f` conforme [D45 e D49](decisoes.md#detalhes-d
 - O [teste de integração](../migrations/corte_test.go) conferiu identificação da série, permissão, horário local da reserva, reenvio e conflito. Sem permissão e em outra família, a resposta foi idêntica à de série inexistente. Passaram três execuções de `TestFamilias/Corte` e `TestFamilias/Encerramento` com detector de corridas.
 - No [teste de família](../tests/e2e/familia.cjs), ajustamos a seleção de **Registrar para vários** para distinguir o botão do título da janela. Passaram os cenários com três cães, duas contas responsáveis e uma terceira isolada, além da [instalação](../tests/e2e/instalacao.cjs) com troca do cache de 15 para 16.
 - Passaram `sh deploy/check.sh` com PostgreSQL 17, detector de corridas, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, sintaxe JavaScript, validação do OpenAPI, links locais e `git diff --check`. Os ensaios usaram ambientes descartáveis. O Docker Desktop local permanece na migração 008.
+- A [execução 52613751309](https://github.com/edemuner/diaurio/actions/runs/52613751309) do GitHub Actions passou no commit `4e38162` com `sh deploy/check.sh`. Os testes no Chrome foram locais.
 
 ## C6 • Lembretes de séries encerradas
 
