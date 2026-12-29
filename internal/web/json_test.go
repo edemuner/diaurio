@@ -43,6 +43,7 @@ func TestOrientacaoPorOperacao(t *testing.T) {
 		{"POST /despesas", familia.Unavailable, 404, "indisponivel", "pagador"},
 		{"POST /tarefas", familia.Unavailable, 404, "indisponivel", "responsável"},
 		{"GET /doses", familia.Unavailable, 404, "indisponivel", "confira as doses"},
+		{"GET /doses", agenda.AlreadyClosed, 409, "serie_encerrada", "Atualize Hoje"},
 		{"POST /ocorrencias", familia.Unavailable, 404, "indisponivel", "confira a agenda"},
 		{"POST /pesagens", caes.Conflict, 409, "chave_reutilizada", "Confira a pesagem"},
 		{"POST /despesas", familia.Conflict, 409, "chave_reutilizada", "Ver gastos"},

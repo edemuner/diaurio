@@ -84,6 +84,8 @@ D45. Em 27/12/2026, o solicitante aprovou sem ressalvas as quatro [regras de enc
 
 D46. Em 27/12/2026, o solicitante autorizou implementar C4 do [roteiro](execucao.md) conforme D45. O escopo inclui a migração, o serviço interno da agenda e os testes de encerramento e reposição. O tratamento dos horários já gerados, a fila de avisos e o acesso por HTTP e pela interface ficam para C5 a C7.
 
+D47. Em 29/12/2026, o solicitante autorizou implementar C5 do [roteiro](execucao.md) conforme D45, sem ressalvas adicionais. Aplicar o corte aos horários já gerados na consulta e nas ações de tarefas e doses. Verificar atrasos, histórico, reenvios e disputas com reserva e confirmação. A fila de avisos fica para C6 e a operação de encerramento por HTTP e na interface para C7.
+
 ## Encerramento de séries
 
 **Regras aprovadas em C3 (D45).** Uma série reúne as repetições de uma tarefa ou de um tratamento. Cada horário previsto é uma ocorrência. Concluir uma ocorrência registra aquele cuidado. Encerrar a série interrompe as repetições futuras e preserva o histórico.
@@ -138,6 +140,12 @@ Ao trocar de São Paulo para Manaus, uma tarefa diária das 08h de São Paulo ap
 Em 27/12/2026, aplicamos D45 e D46 no [serviço da agenda](../internal/agenda/encerramento.go). A [migração 009](../migrations/009_encerramento.sql) guarda o corte em `tarefas.encerrada_em` e vincula `encerramento_id` à operação da mesma família, que identifica o autor. Usar apenas `proxima` nula confundiria encerramento com geração completa. Alterar `fim` perderia a última data original e a precisão do corte dentro do dia.
 
 A [transação da família](../internal/familia/operacoes.go) verifica a permissão específica antes de recuperar um reenvio. O serviço bloqueia a tarefa e, no primeiro envio, verifica se já houve encerramento e se há reserva. Se houver várias, informa a mais antiga com responsável, horário e identificador da ocorrência. Cada reserva precisa de resolução explícita. O servidor usa o mesmo corte com precisão de microssegundos para repor apenas os horários anteriores e gravar o encerramento. A reposição revalida a tarefa sob bloqueio. Os horários já gerados ficam no banco para preservar o histórico e aplicar as regras de leitura e ação em C5.
+
+## Detalhes de implementação de C5
+
+Em 29/12/2026, aplicamos D45 e D47 na [leitura compartilhada da agenda](../internal/agenda/ocorrencias.go). Hoje filtra as pendências pelo instante previsto. A revisão individual e as ações sob bloqueio conferem o mesmo corte. A conclusão tem precedência para preservar o histórico e a autoria de registros antecipados.
+
+Como cada série pode ser encerrada uma única vez, a versão informada ao cliente e conferida na escrita soma um à versão da ocorrência quando há encerramento. Isso invalida formulários antigos sem atualizar em lote as linhas da série. A [transação da família](../internal/familia/operacoes.go) continua recuperando reenvios autorizados antes de validar uma nova ação. O [contrato HTTP](../api/openapi.yaml) mantém os dados do aviso como histórico e identifica o corte por `encerrada_em`.
 
 ## Detalhes de implementação de C2
 

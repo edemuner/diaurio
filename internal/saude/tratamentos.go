@@ -78,7 +78,7 @@ func (s Service) Review(ctx context.Context, user, id string) (Review, error) {
 	}
 	r.Current, err = (agenda.Service{DB: s.DB}).Get(ctx, user, id, time.Now().In(loc))
 	if err != nil {
-		return r, err
+		return Review{}, err
 	}
 	r.Last, err = (rotina.Service{DB: s.DB}).LastDose(ctx, user, r.Current.Dog, r.Current.Title, loc)
 	return r, err

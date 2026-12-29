@@ -199,7 +199,15 @@ O servidor cria a primeira ocorrência mesmo se o início for distante. Gera as 
 
 Faça uma [cópia coordenada do banco e das fotos](piloto.md) antes de atualizar. Com o Compose configurado, execute `docker compose up --build --wait`. Confira a versão 9 em `docker compose exec db psql -U diaurio -c 'TABLE goose_db_version'`. A [migração 009](../migrations/009_encerramento.sql) preserva todas as séries existentes. A reversão é bloqueada se já houver encerramentos. Para recuperar a versão anterior, restaure a cópia anterior em volumes separados com a imagem correspondente.
 
-O encerramento só está disponível no [serviço interno](../internal/agenda/encerramento.go). Para testar com dados fictícios, use `sh deploy/check.sh`. O [teste de integração](../migrations/encerramento_test.go) exercita o corte e o reinício. A consulta de Hoje e as ações sobre horários já gerados serão ajustadas em C5, a fila de avisos em C6 e a confirmação no aplicativo em C7.
+O encerramento só está disponível no [serviço interno](../internal/agenda/encerramento.go). Para testar com dados fictícios, use `sh deploy/check.sh`. O [teste de integração](../migrations/encerramento_test.go) exercita o corte e o reinício. A operação de encerramento por HTTP e a confirmação no aplicativo ficam para C7.
+
+### Horários já gerados em C5
+
+C5 usa a migração 009. No [contrato HTTP](../api/openapi.yaml), `GET /hoje` informa `encerrada_em` no fuso da família para as ocorrências de uma série encerrada. A agenda conserva as conclusões do dia e as pendências previstas antes do corte. Nessa série, `aviso` e `adiado` guardam o histórico do aviso. O servidor recusa novos adiamentos. **A fila de envio ainda pode entregar lembretes** até o ajuste de C6.
+
+Se uma ação usar a versão anterior ao encerramento, atualize Hoje. Para um atraso mantido, use a versão atual para concluir a tarefa ou consulte novamente `GET /doses` e siga o fluxo de reserva. Uma pendência suspensa retorna 409 com `serie_encerrada` ao tentar revisá-la ou alterá-la. Se a resposta de uma gravação se perder, reenvie os mesmos dados com a mesma chave para recuperar o resultado original.
+
+Execute `sh deploy/check.sh` para reproduzir o [teste de corte](../migrations/corte_test.go) com horários já gerados. Ele simula o encerramento pelo serviço interno e verifica as consultas, os conflitos e os reenvios nas rotas existentes.
 
 ## Etapa 6 • Medicamentos
 

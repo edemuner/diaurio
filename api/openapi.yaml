@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: DiÁUrio
-  version: 0.13.0
+  version: 0.14.0
   description: >-
     O navegador envia os POST da mesma origem com Origin e um objeto JSON. A operação de rotina inclui uma lista de cães.
     Para enviar uma foto, use multipart/form-data. As operações devolvem JSON,
@@ -735,6 +735,7 @@ paths:
       summary: Adia um aviso ou registra a conclusão de uma ocorrência
       description: >-
         Use o id e a versão recebidos em Hoje. Qualquer membro ativo pode registrar.
+        Após o encerramento da série, só é possível concluir pendências anteriores ao corte com a versão atualizada.
         O adiamento altera só o aviso e incrementa a versão. Concluir grava uma atividade do tipo tarefa. Para doses, só é permitido adiar. Use POST /doses para confirmar.
         Corpo de até 8 KiB. Reenvie os mesmos dados e chave se perder a resposta.
       security: [{sessao: []}]
@@ -765,7 +766,10 @@ paths:
         '403': {$ref: '#/components/responses/Origem'}
         '404': {$ref: '#/components/responses/Indisponivel'}
         '409':
-          description: chave_reutilizada, fuso_alterado no adiamento ou ocorrencia_alterada. No último caso, atual contém o estado da ocorrência, incluindo quem assumiu ou concluiu.
+          description: >-
+            serie_encerrada indica uma pendência suspensa ou uma tentativa de adiar um aviso de série encerrada.
+            Em ocorrencia_alterada, atual informa a versão e quem assumiu ou concluiu, quando aplicável.
+            Também pode ocorrer chave_reutilizada ou fuso_alterado no adiamento.
           headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
           content:
             application/json:
@@ -801,11 +805,18 @@ paths:
                   ultima: {$ref: '#/components/schemas/Atividade'}
         '401': {$ref: '#/components/responses/Autenticacao'}
         '404': {$ref: '#/components/responses/Indisponivel'}
+        '409':
+          description: serie_encerrada indica que a dose foi suspensa. Atualize Hoje.
+          headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Erro'}
         '503': {$ref: '#/components/responses/Falha'}
     post:
       summary: Assume, libera ou confirma uma única dose
       description: >-
         Consulte a dose antes de agir. Só quem assumiu pode liberar ou confirmar.
+        Após o encerramento da série, revise novamente a dose em atraso. O fluxo de reserva e confirmação continua obrigatório.
         Cada mudança incrementa a versão. Corpo de até 32 KiB. Cada ação exige uma chave nova.
         Reenvie os mesmos dados com a mesma chave para recuperar uma operação após falha de rede.
       security: [{sessao: []}]
@@ -831,7 +842,9 @@ paths:
         '403': {$ref: '#/components/responses/Origem'}
         '404': {$ref: '#/components/responses/Indisponivel'}
         '409':
-          description: chave_reutilizada ou ocorrencia_alterada. No segundo caso, atual contém o estado da ocorrência, incluindo quem assumiu ou concluiu.
+          description: >-
+            serie_encerrada indica uma dose suspensa. Em ocorrencia_alterada, atual informa a versão
+            e quem assumiu ou concluiu, quando aplicável. Também pode ocorrer chave_reutilizada.
           headers: {X-Request-ID: {$ref: '#/components/headers/RequestID'}}
           content:
             application/json:
@@ -1009,7 +1022,9 @@ components:
               id: {type: string, format: uuid}
               nome: {type: string}
         agenda:
-          description: Pendências até hoje, conclusões de hoje e primeira pendência futura gerada por tarefa após hoje
+          description: >-
+            Pendências até hoje, doses assumidas, conclusões de hoje e primeira pendência futura gerada por tarefa após hoje.
+            Nas séries encerradas, só aparecem pendências anteriores ao corte e conclusões de hoje, mesmo as antecipadas.
           type: array
           items: {$ref: '#/components/schemas/Ocorrencia'}
         caes:
@@ -1065,8 +1080,12 @@ components:
         repeticao: {$ref: '#/components/schemas/Repeticao'}
         horas: {type: integer, minimum: 1}
         prevista: {type: string, format: date-time, description: Instante previsto exibido no fuso atual da família}
+        encerrada_em:
+          type: string
+          format: date-time
+          description: Corte inclusivo da série no fuso atual da família. Se houver corte, aviso e adiado são históricos. Novos adiamentos ficam bloqueados.
         aviso: {type: string, format: date-time, description: Horário do aviso no fuso atual da família}
-        versao: {type: integer, minimum: 1}
+        versao: {type: integer, minimum: 1, description: Inclui o encerramento da série. Use a versão da leitura mais recente.}
         estado: {type: string, enum: [pendente, atrasada, concluida]}
         conclusao: {type: string, format: date-time}
         autor: {type: string, description: Nome de quem registrou a conclusão}

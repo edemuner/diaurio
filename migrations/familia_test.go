@@ -217,6 +217,7 @@ func TestFamilias(t *testing.T) {
 	t.Run("Exportação", func(t *testing.T) { testExport(t, db, request, g.ID, id, ana, joao, bia) })
 	t.Run("Fuso", func(t *testing.T) { testZone(t, db, request, g.ID, id, ana, joao, bia) })
 	t.Run("Encerramento", func(t *testing.T) { testCloseSeries(t, db, g.ID, id, suffix) })
+	t.Run("Corte", func(t *testing.T) { testCutoff(t, db, request, g.ID, id, ana, joao, bia) })
 	t.Run("Avisos", func(t *testing.T) { testPush(t, db, request, g.ID, id, ana, joao, bia) })
 	if _, err := db.Exec("UPDATE app.membros SET ativo=false WHERE familia_id=$1 AND NOT administrador", g.ID); err != nil {
 		t.Fatal(err)

@@ -1,14 +1,23 @@
 # Estado do DiÁUrio
 
-Atualizado em 27/12/2026.
+Atualizado em 29/12/2026.
 
 **Plano v1 aprovado em 15/12/2026.** Etapas 1, 3.1, 3.2, 3.3, 4, 5, 6, 7 e 8 verificadas localmente e no GitHub Actions. Etapas 2 e 3 verificadas localmente. Etapa 9 com ensaio local e integração no GitHub Actions. Faltam a demonstração da etapa 7 nos celulares da família e a configuração operacional do piloto.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1, C2 e C4 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). C4 implementou a gravação do encerramento e interrompeu a reposição das séries encerradas. O próximo passo proposto é **C5 (U02)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1, C2 e C4 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). C4 implementou a gravação do encerramento e interrompeu a reposição das séries encerradas. C5 aplicou o corte aos horários já gerados. O próximo passo proposto é **C6 (U02)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
+
+## C5 • Horários já gerados
+
+Em 29/12/2026, partimos de `7e5ff6f` conforme [D45 e D47](decisoes.md#detalhes-de-implementação-de-c5). Cerca de seis minutos até a verificação local. A [agenda](../internal/agenda/ocorrencias.go) aplica o corte em Hoje, na revisão de doses e nas ações. Sem nova migração. A operação de encerramento permanece interna e U02 continua aberto. Veja o [guia local](local.md#horários-já-gerados-em-c5).
+
+- No [teste de corte](../migrations/corte_test.go), Ana e João viram o atraso de uma série encerrada às 23h30 de São Paulo. O aviso adiado para depois do corte ficou no histórico. O horário exato do corte e as pendências posteriores desapareceram de Hoje. A conclusão antecipada de João e outra série de mesmo nome permaneceram visíveis.
+- Conferimos o bloqueio de novos adiamentos e de ações com versão antiga. Após atualizar, João registrou a conclusão da tarefa atrasada e passou pela reserva, liberação e confirmação de uma dose anterior ao corte. Uma dose suspensa retornou 409 e a conta de outra família recebeu 404.
+- Passaram cinco execuções seguidas de `TestFamilias/Corte` com detector de corridas e PostgreSQL 17, incluindo reenvio e disputas do encerramento com reserva e confirmação de dose.
+- Passaram `sh deploy/check.sh` com duas contas responsáveis, três cães, outra família, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, validação do [OpenAPI 0.14.0](../api/openapi.yaml), links locais e `git diff --check`.
 
 ## C4 • Encerramento no serviço da agenda
 
@@ -121,7 +130,7 @@ Em 18/12/2026, conforme [D37](decisoes.md), três agentes trabalharam a partir d
 
 ## Próximos itens de desenvolvimento
 
-**C5 (U02)** é a próxima sessão do [roteiro](execucao.md). Aplicar [D45](decisoes.md#encerramento-de-séries) aos horários já gerados. Tratar a listagem, os atrasos mantidos, as ações desatualizadas e as disputas com reserva e confirmação de dose. A fila fica para C6 e a rota e a interface para C7.
+**C6 (U02)** é a próxima sessão do [roteiro](execucao.md). Aplicar [D45](decisoes.md#concorrência-e-reenvio) à [fila de avisos](../internal/avisos/fila.go). Suspender os lembretes de toda a série ao enfileirar e antes de cada envio, inclusive nas novas tentativas. Preservar os avisos de conclusão e os lembretes de outras séries. A rota e a interface de encerramento ficam para C7.
 
 ### Tickets de usabilidade
 

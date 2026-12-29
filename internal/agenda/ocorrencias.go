@@ -26,6 +26,7 @@ type Occurrence struct {
 	Hours    int        `json:"horas,omitempty"`
 	Due      time.Time  `json:"prevista"`
 	Alert    time.Time  `json:"aviso"`
+	ClosedAt *time.Time `json:"encerrada_em,omitempty"`
 	Version  int        `json:"versao"`
 	Status   string     `json:"estado"`
 	Done     *time.Time `json:"conclusao,omitempty"`
@@ -57,7 +58,7 @@ func (c *Conflict) Error() string {
 
 const occurrenceSQL = `SELECT o.id,o.cao_id,coalesce(med.nome,t.titulo),coalesce(r.nome,''),t.repeticao,t.horas,o.prevista,o.aviso,o.versao,a.instante,coalesce(u.nome,''),
  coalesce(tr.dose::text,''),coalesce(tr.unidade,''),coalesce(to_char(t.fim,'YYYY-MM-DD'),''),
- coalesce(d.nome,''),coalesce(o.assumida_por=$1,false),o.adiamento_id IS NOT NULL,t.fuso
+ coalesce(d.nome,''),coalesce(o.assumida_por=$1,false),o.adiamento_id IS NOT NULL,t.fuso,t.encerrada_em
  FROM app.ocorrencias o JOIN app.tarefas t ON t.id=o.tarefa_id
  LEFT JOIN app.tratamentos tr ON tr.tarefa_id=t.id
  LEFT JOIN app.medicamentos med ON med.id=tr.medicamento_id
@@ -69,11 +70,21 @@ const occurrenceSQL = `SELECT o.id,o.cao_id,coalesce(med.nome,t.titulo),coalesce
 
 func scan(row interface{ Scan(...any) error }, now time.Time) (Occurrence, error) {
 	var o Occurrence
-	err := row.Scan(&o.ID, &o.Dog, &o.Title, &o.Owner, &o.Repeat, &o.Hours, &o.Due, &o.Alert, &o.Version, &o.Done, &o.Author, &o.Dose, &o.Unit, &o.End, &o.Claimant, &o.Mine, &o.Delayed, &o.Zone)
+	err := row.Scan(&o.ID, &o.Dog, &o.Title, &o.Owner, &o.Repeat, &o.Hours, &o.Due, &o.Alert, &o.Version,
+		&o.Done, &o.Author, &o.Dose, &o.Unit, &o.End, &o.Claimant, &o.Mine, &o.Delayed, &o.Zone, &o.ClosedAt)
 	if err != nil {
 		return o, err
 	}
 	loc := now.Location()
+	if o.ClosedAt != nil {
+		if o.Done == nil && !o.Due.Before(*o.ClosedAt) {
+			return Occurrence{}, AlreadyClosed
+		}
+		*o.ClosedAt = o.ClosedAt.In(loc)
+		// O encerramento é único. Contá-lo na versão invalida formulários
+		// abertos sem precisar regravar todas as ocorrências da série.
+		o.Version++
+	}
 	o.Due, o.Alert = o.Due.In(loc), o.Alert.In(loc)
 	switch {
 	case o.Done != nil:
@@ -109,7 +120,8 @@ func (s Service) List(ctx context.Context, user, group string, now time.Time) ([
 	rows, err := s.DB.QueryContext(ctx, occurrenceSQL+`
  JOIN app.membros m ON m.familia_id=o.familia_id AND m.ativo AND m.usuario_id=$1
  WHERE o.familia_id=$2 AND ((a.instante >= $3 AND a.instante < $4)
- OR (a.id IS NULL AND (o.prevista < $4 OR o.assumida_por IS NOT NULL OR o.id IN (
+ OR (a.id IS NULL AND (t.encerrada_em IS NULL OR o.prevista < t.encerrada_em)
+ AND (o.prevista < $4 OR o.assumida_por IS NOT NULL OR o.id IN (
  SELECT DISTINCT ON (f.tarefa_id) f.id FROM app.ocorrencias f
  LEFT JOIN app.atividades feita ON feita.ocorrencia_id=f.id
  WHERE f.familia_id=$2 AND f.prevista >= $4 AND feita.id IS NULL
@@ -172,6 +184,9 @@ func (s Service) Change(ctx context.Context, user string, a Action) (familia.Res
 		}
 		switch a.Kind {
 		case "adiar":
+			if o.ClosedAt != nil {
+				return AlreadyClosed
+			}
 			if a.Zone != "" && a.Zone != zone {
 				return familia.ZoneChanged
 			}

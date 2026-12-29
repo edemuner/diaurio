@@ -185,6 +185,8 @@ func (a *application) failure(w http.ResponseWriter, r *http.Request, err error)
 		p.Message = unavailableMessage(r.Pattern)
 	case err == familia.ZoneChanged:
 		status, p.Code, p.Message = 409, "fuso_alterado", err.Error()
+	case err == agenda.AlreadyClosed:
+		status, p.Code, p.Message = 409, "serie_encerrada", err.Error()
 	case errors.As(err, &conflict):
 		status, p.Code, p.Current = 409, "ocorrencia_alterada", &conflict.Current
 		p.Message = conflict.Error()
