@@ -6,7 +6,7 @@ Atualizado em 29/12/2026.
 
 ## Planejamento da execução
 
-Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1, C2, C4 e C5 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). C4 implementou a gravação do encerramento e interrompeu a reposição das séries encerradas. C5 aplicou o corte aos horários já gerados. C6 suspendeu os lembretes das séries encerradas. O próximo passo proposto é **C7 (U02)**.
+Em 18/12/2026, o [roteiro de execução](execucao.md) dividiu a fila em 45 sessões estimadas em 70–125 horas de trabalho ativo, incluindo validações com os responsáveis e operação do piloto. O bloco A e as sessões B1, B3, B4, B5, C1, C2, C4, C5 e C6 foram verificados localmente e no GitHub Actions. B2 definiu a política de fuso e B3 aplicou a regra no servidor e na API. B4 levou o ajuste para Configurações e B5 destacou o cadastro de cães. C1 protegeu os rascunhos do cadastro. C2 concluiu U01 com a confirmação de descarte. C3 definiu as [regras de encerramento de séries](decisoes.md#encerramento-de-séries). C4 implementou a gravação do encerramento e interrompeu a reposição das séries encerradas. C5 aplicou o corte aos horários já gerados. C6 suspendeu os lembretes das séries encerradas. O próximo passo proposto é **C7 (U02)**.
 
 A consulta ao GitHub Actions confirmou a etapa 3.1 e não retornou execuções de push para os commits das etapas 2 e 3.
 
@@ -17,6 +17,7 @@ Em 29/12/2026, partimos de `c37f20a` conforme [D45 e D48](decisoes.md#detalhes-d
 - No [teste de avisos](../migrations/avisos_test.go), simulamos falha temporária em duas séries diárias iguais. Ana encerrou uma delas e reenviou o pedido. A fila cancelou a nova tentativa dessa série e deixou de enfileirar o lembrete adiado de uma pendência anterior ao corte. O aviso da conclusão antecipada de João chegou a Ana e João recebeu o lembrete da outra série. Passaram cinco execuções seguidas de `TestFamilias/Avisos` com PostgreSQL 17 e detector de corridas.
 - Em três execuções adicionais com uma cópia temporária do teste, encerramos uma série sem responsável designado durante o envio ao primeiro aparelho. A fila registrou o primeiro envio e cancelou o do segundo aparelho. Todos os envios foram simulados.
 - Passaram `sh deploy/check.sh` com dois responsáveis, três cães, outra família, reinício e saúde 200, 503 e 200, `go vet ./...`, formatação Go, links locais e `git diff --check`.
+- A [execução 52610661270](https://github.com/edemuner/diaurio/actions/runs/52610661270) do GitHub Actions passou no commit `c9c1a25` com `sh deploy/check.sh`. O ensaio de encerramento durante o envio foi local.
 
 ## C5 • Horários já gerados
 
